@@ -1,0 +1,65 @@
+"""请求体模型。"""
+
+from __future__ import annotations
+
+from typing import List, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict
+
+VoteType = Literal["up", "down"]
+SubscriptionType = Literal["专题研究", "专题跟进"]
+
+
+class VoteRequest(BaseModel):
+    vote: Optional[VoteType] = None
+
+
+class SubscriptionCreate(BaseModel):
+    topic: str
+    type: SubscriptionType = "专题研究"
+
+
+class MetricItem(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    value: str
+    label: str
+    sub: str
+    reportMatch: str
+    motif: str
+
+
+class DailyMetricsPayload(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    date: str
+    sourceReport: str = ""
+    items: List[MetricItem]
+
+
+class FeaturedItem(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    brand: str
+    tab: str
+    match: str
+    meta: str
+    quote: str
+    gap: str
+    num: Optional[str] = None
+
+
+class FeaturedPayload(BaseModel):
+    mode: Literal["append", "replace"] = "replace"
+    items: List[FeaturedItem]
+    updatedAt: Optional[str] = None
+
+
+class ReportCreate(BaseModel):
+    title: str
+    date: str
+    filename: str
+    content: str
+    category: str = "技术洞察"
+    track: str = "daily"
+    summary: str = ""

@@ -5,7 +5,7 @@ window.__DC_DAILY_METRICS__ = {
     {
       "value": "97.58万",
       "label": "1—10月中国市场前装单芯片舱驾一体装机量",
-      "sub": "同比 +2092.27% · 高工口径",
+      "sub": "同比 +2092.27%",
       "reportMatch": "车联天下",
       "motif": "ring"
     },
