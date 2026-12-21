@@ -76,11 +76,23 @@
       } catch (_) {
         payload = null;
       }
+      if (res.status === 401 || res.status === 403) {
+        return fail(
+          "remote",
+          "unauthorized",
+          (payload && payload.message) || "X-Admin-Token 无效或未配置",
+          payload ? payload.data : null
+        );
+      }
+      if (res.status === 404 && !payload) {
+        // 静态服务器返回的 404（非 JSON）：后端未启动，降级本地草稿
+        return null;
+      }
       if (res.status >= 400 && res.status < 500) {
         return fail(
           "remote",
           (payload && payload.error) || `http_${res.status}`,
-          (payload && payload.message) || "请求被后端拒绝",
+          (payload && payload.message) || `请求被后端拒绝（HTTP ${res.status}）`,
           payload ? payload.data : null
         );
       }

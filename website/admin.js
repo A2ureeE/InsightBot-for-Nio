@@ -79,12 +79,13 @@
     const res = await window.AdminAPI.getStats();
     const data = res.data || { totals: {}, reports: [] };
     const totals = data.totals || {};
+    const connected = res.ok && res.mode === "remote";
 
     const badge = $("adm-mode-badge");
     if (badge) {
-      badge.textContent = res.mode === "remote" ? "已连接后端" : "本地草稿 · 未发布";
-      badge.classList.toggle("adm-badge--ok", res.mode === "remote");
-      badge.classList.toggle("adm-badge--warn", res.mode !== "remote");
+      badge.textContent = connected ? "已连接后端" : "本地草稿 · 未发布";
+      badge.classList.toggle("adm-badge--ok", connected);
+      badge.classList.toggle("adm-badge--warn", !connected);
     }
 
     const setStat = (id, value) => {
@@ -119,7 +120,10 @@
 
     setStatus(
       "adm-overview-status",
-      res.mode === "remote" ? `后端实时数据 · ${nowClock()}` : `本机缓存 · ${nowClock()}`
+      res.ok
+        ? `${connected ? "后端实时数据" : "本机缓存"} · ${nowClock()}`
+        : `${res.message || "读取失败"} · ${nowClock()}`,
+      !res.ok
     );
   }
 
@@ -549,10 +553,12 @@
     save.addEventListener("click", async () => {
       window.AdminAPI.config.token = input.value.trim();
       const res = await window.AdminAPI.getStats();
-      if (res.mode === "remote") {
+      if (res.ok && res.mode === "remote") {
         setStatus("adm-token-status", `已连接 · ${nowClock()}`);
+      } else if (!res.ok && res.error) {
+        setStatus("adm-token-status", res.message || "连接失败", true);
       } else if (window.AdminAPI.config.token) {
-        setStatus("adm-token-status", "连接失败：token 无效或后端不可达", true);
+        setStatus("adm-token-status", "连接失败：后端未启动或不可达", true);
       } else {
         setStatus("adm-token-status", "未配置 token，使用本地草稿");
       }
