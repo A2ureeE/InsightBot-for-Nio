@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import runpy
 import re
 from datetime import date, datetime
 from pathlib import Path
@@ -57,7 +58,7 @@ def extract_title_and_summary(md: str, fallback: str) -> tuple[str, str]:
         s = line.strip()
         if s.startswith(">"):
             cleaned = strip_md_inline(s.lstrip("> "))
-            cleaned = re.sub(r"^今日速览[：:\s]*", "", cleaned)
+            cleaned = re.sub(r"^(?:今日速览|导读)[：:\s]*", "", cleaned)
             if len(cleaned) >= 24:
                 return title, cleaned[:160] + ("…" if len(cleaned) > 160 else "")
 
@@ -107,6 +108,7 @@ def main() -> None:
     overrides, published_dates = load_manifest()
     items = []
 
+    diagrams = None
     md_files = sorted(REPORTS_DIR.rglob("*.md"), key=lambda p: str(p), reverse=True)
     for path in md_files:
         rel = path.relative_to(REPORTS_DIR).as_posix()
@@ -114,6 +116,10 @@ def main() -> None:
         report_date = date_match.group(1) if date_match else date.today().isoformat()
         mtime_date = datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d")
         content = path.read_text(encoding="utf-8")
+        if "](figures/dc-" in content:
+            if diagrams is None:
+                diagrams = runpy.run_path(str(ROOT / "insight-writer/scripts/render_diagram.py"))
+            diagrams["transfer"](content, path.parent, OUT_DIR.parent)
         title, summary = extract_title_and_summary(content, path.stem)
         category, track = classify_report(rel, title)
 

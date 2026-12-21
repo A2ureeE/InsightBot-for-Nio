@@ -1,33 +1,33 @@
 window.__DC_DAILY_METRICS__ = {
-  "date": "2026-12-15",
-  "sourceReport": "reports/2026-12-15/2026-12-15_技术洞察日报.md",
+  "date": "2026-12-17",
+  "sourceReport": "reports/2026-12-17/2026-12-17_技术洞察日报.md",
   "items": [
     {
-      "value": "97.58万",
-      "label": "1—10月中国市场前装单芯片舱驾一体装机量",
-      "sub": "同比 +2092.27%",
-      "reportMatch": "车联天下",
+      "value": "48.9%",
+      "label": "将智能座舱列为购车决定性/重要参考的消费者占比",
+      "sub": "国家信息中心调研 · 需求侧高权重",
+      "reportMatch": "豆包座舱拆解",
       "motif": "ring"
     },
     {
-      "value": "5800台",
-      "label": "问界新M7正式上市1小时大定突破",
-      "sub": "28.98万起 · 比预售价直降2万",
-      "reportMatch": "问界新M7",
+      "value": "2100+TOPS",
+      "label": "广州车展璇玑A3三颗芯片并联总算力",
+      "sub": "中国首款4nm车规级智驾SoC",
+      "reportMatch": "广州车展",
       "motif": "grid"
     },
     {
-      "value": "1001万",
-      "label": "星火 X2.5 / X2.6 端侧开源模型累计下载量",
-      "sub": "59.2% 来自社区衍生仓库",
-      "reportMatch": "星火",
+      "value": "400万亿",
+      "label": "豆包大模型日均 token 调用量",
+      "sub": "同比增长 6 倍 · FORCE 大会披露",
+      "reportMatch": "FORCE",
       "motif": "bars"
     },
     {
-      "value": "2.00%",
-      "label": "MOSS-Live 1.1 旁人交谈场景误接话率",
-      "sub": "GPT-Live 为 68.00% · 官方横评",
-      "reportMatch": "MOSS-Live",
+      "value": "0.82秒",
+      "label": "OV2.5 4B 全帧率流式视频单窗口判断时延",
+      "sub": "RK3588 约20TOPS 边缘盒子实测",
+      "reportMatch": "格灵深瞳",
       "motif": "frame"
     }
   ]

@@ -2162,11 +2162,13 @@ body.is-reader .site-header {
 
 .reader-prose li {
   margin-bottom: 0.45em;
+  overflow-wrap: anywhere;
 }
 
 .reader-prose a {
   color: var(--r-ink);
   text-decoration: underline;
+  overflow-wrap: anywhere;
   text-decoration-color: var(--r-soft);
   text-underline-offset: 3px;
 }

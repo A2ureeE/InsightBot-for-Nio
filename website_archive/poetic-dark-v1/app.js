@@ -1,0 +1,1321 @@
+/* ==========================================================================
+   DC INSIGHT — Digital Cockpit Bot Knowledge Base & Poetic Motion Engine
+   ========================================================================== */
+
+(function () {
+  "use strict";
+
+  let DATA = window.__DC_REPORTS__ || { reports: [], dates: [], totalReports: 0, generatedAt: "2026-12-15" };
+  let REPORTS = DATA.reports || [];
+  const QUEUE_STORAGE_KEY = "dc_subscription_queue_v1";
+  const ARCHIVE_PAGE_SIZE = 8;
+
+  // Fallback metrics & featured deep-dives (overridden by live fetch of JSON interfaces on HTTP)
+  let DAILY_METRICS = window.__DC_DAILY_METRICS__ || {
+    date: DATA.generatedAt || "2026-12-15",
+    items: [],
+  };
+
+  let FEATURED =
+    (window.__DC_FEATURED__ && Array.isArray(window.__DC_FEATURED__.items) && window.__DC_FEATURED__.items) || [];
+
+  // Track labels
+  const TRACKS = [
+    { id: "all", label: "全部" },
+    { id: "daily", label: "日报" },
+    { id: "soc", label: "芯片与舱驾" },
+    { id: "ai", label: "端侧与大模型" },
+    { id: "os", label: "OS与中间件" },
+    { id: "oem", label: "整车与OTA" },
+    { id: "health", label: "车载健康" },
+  ];
+
+  let activeTrack = "all";
+  let searchQuery = "";
+  let archivePage = 1;
+  let activeFeatured = 0;
+  let currentReportId = null;
+  let lastPortalScrollY = 0;
+  let hasRoutedOnce = false;
+
+  // Helpers
+  function findReportByMatch(keyword) {
+    if (!keyword) return REPORTS[0];
+    return (
+      REPORTS.find(
+        (r) =>
+          r.id === keyword ||
+          r.filename.includes(keyword) ||
+          r.title.includes(keyword) ||
+          r.relPath.includes(keyword)
+      ) || REPORTS[0]
+    );
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  /* ========================================================================
+     1. EXACT 1:1 POETIC 4-LAYER STACKED WIPE (Black -> #221fc3 -> #4744e6 -> #6c69ff)
+     ======================================================================== */
+  let sweepTimers = [];
+
+  function clearSweepTimers() {
+    sweepTimers.forEach((id) => clearTimeout(id));
+    sweepTimers = [];
+  }
+
+  function playBlueSweep(options = false) {
+    const opts =
+      typeof options === "boolean"
+        ? { withLogo: options, quick: false, readerTone: false, blackHoldMs: options ? 1200 : 220 }
+        : { withLogo: false, quick: false, readerTone: false, blackHoldMs: 220, ...options };
+    const el = document.getElementById("intro-preloader");
+    const logoWrap = document.getElementById("wipe-logo-wrap");
+    if (!el) return;
+
+    clearSweepTimers();
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.classList.remove("is-active", "is-assembling", "is-revealing", "is-quick", "is-reader-tone");
+      document.body.style.overflow = "";
+      return;
+    }
+
+    el.classList.remove("is-active", "is-assembling", "is-revealing", "is-quick", "is-reader-tone");
+    void el.offsetWidth;
+
+    if (logoWrap) logoWrap.classList.toggle("is-hidden", !opts.withLogo);
+    if (opts.quick) el.classList.add("is-quick");
+    if (opts.readerTone) el.classList.add("is-reader-tone");
+    el.classList.add("is-active");
+    document.body.style.overflow = "hidden";
+
+    const startReveal = () => {
+      el.classList.remove("is-assembling");
+      el.classList.add("is-revealing");
+      // Last layer (#6c69ff): 240ms delay + 720ms duration = 960ms
+      sweepTimers.push(
+        setTimeout(() => {
+          el.classList.remove("is-active", "is-revealing", "is-quick", "is-reader-tone");
+          document.body.style.overflow = "";
+        }, 1000)
+      );
+    };
+
+    if (opts.withLogo) {
+      el.classList.add("is-assembling");
+      sweepTimers.push(setTimeout(startReveal, opts.blackHoldMs));
+    } else if (opts.blackHoldMs > 0) {
+      sweepTimers.push(setTimeout(startReveal, opts.blackHoldMs));
+    } else {
+      startReveal();
+    }
+  }
+
+  function initPreloader() {
+    // Report view triggers its own short-black blue sweep inside showReader()
+    if (window.location.hash.startsWith("#/report/")) return;
+    const isPortal = window.location.hash !== "#/bot";
+    playBlueSweep({ withLogo: isPortal, blackHoldMs: isPortal ? 1200 : 220 });
+  }
+
+  /* ========================================================================
+     2. SMART STICKY HEADER (hide on scroll down, reveal on scroll up)
+     ======================================================================== */
+  function initSmartHeader() {
+    const header = document.getElementById("site-header");
+    let lastY = window.scrollY;
+    let ticking = false;
+
+    const update = () => {
+      const y = window.scrollY;
+      header.classList.toggle("is-scrolled", y > 16);
+      if (y > 140 && y > lastY + 4) {
+        header.classList.add("is-hidden");
+      } else if (y < lastY - 4 || y <= 80) {
+        header.classList.remove("is-hidden");
+      }
+      lastY = y;
+      ticking = false;
+    };
+
+    window.addEventListener(
+      "scroll",
+      () => {
+        if (!ticking) {
+          requestAnimationFrame(update);
+          ticking = true;
+        }
+      },
+      { passive: true }
+    );
+
+    const drawer = document.getElementById("mobile-drawer");
+    const openBtn = document.getElementById("btn-mobile-menu");
+    const closeBtn = document.getElementById("btn-mobile-close");
+    if (openBtn && drawer) {
+      openBtn.addEventListener("click", () => (drawer.hidden = false));
+      closeBtn?.addEventListener("click", () => (drawer.hidden = true));
+      drawer.querySelector(".mobile-drawer-backdrop")?.addEventListener("click", () => (drawer.hidden = true));
+      drawer.querySelectorAll("[data-mobile-nav]").forEach((a) =>
+        a.addEventListener("click", () => (drawer.hidden = true))
+      );
+    }
+  }
+
+  /* ========================================================================
+     3. SELF-UPDATING 4 KEY METRIC CARDS (data/daily_metrics.json)
+     ======================================================================== */
+  function renderMotif(type) {
+    if (type === "ring") {
+      return `<div class="motif-ring"></div>`;
+    }
+    if (type === "grid") {
+      const cells = Array.from({ length: 30 }, (_, i) => {
+        const cls = i % 7 === 0 ? "hi" : i % 3 === 0 || i === 13 || i === 14 ? "on" : "";
+        return `<i class="${cls}"></i>`;
+      }).join("");
+      return `<div class="motif-grid">${cells}</div>`;
+    }
+    if (type === "bars") {
+      const heights = [24, 38, 52, 46, 94, 64, 35, 72];
+      return `<div class="motif-bars">${heights
+        .map((h, i) => `<span style="height:${h}%" class="${i === 4 ? "accent" : ""}"></span>`)
+        .join("")}</div>`;
+    }
+    return `<div class="motif-frame">DC BOT</div>`;
+  }
+
+  function renderMetrics(metricsPayload) {
+    const grid = document.getElementById("metrics-grid");
+    if (!grid) return;
+
+    const items = (metricsPayload && Array.isArray(metricsPayload.items) ? metricsPayload.items : []).slice(0, 4);
+    const defaultMotifs = ["ring", "grid", "bars", "frame"];
+
+    if (metricsPayload?.date) {
+      const badge = document.getElementById("metrics-sync-badge");
+      if (badge) badge.textContent = `daily_metrics.json · ${metricsPayload.date}`;
+    }
+
+    grid.innerHTML = items
+      .map(
+        (m, idx) => `
+      <button type="button" class="metric-card grain-dark" data-metric-idx="${idx}">
+        <span class="corner-pixel corner-pixel--bottom" aria-hidden="true"></span>
+        <div class="metric-numeral scroll-reveal-text" data-reveal-text data-reveal-mode="dark" data-reveal-split="char">${escapeHtml(m.value || "-")}</div>
+        <div class="metric-visual">${renderMotif(m.motif || defaultMotifs[idx % 4])}</div>
+        <div class="metric-footer">
+          <div class="metric-label">${escapeHtml(m.label || "")}</div>
+          <div class="metric-sub">${escapeHtml(m.sub || "")}</div>
+        </div>
+      </button>
+    `
+      )
+      .join("");
+
+    // Register newly rendered metric numerals into the scroll-scrubbed blue-wave reveal
+    grid.querySelectorAll(".metric-numeral").forEach((numEl) => {
+      rebuildScrollRevealGroup(numEl);
+    });
+
+    grid.querySelectorAll(".metric-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const m = items[Number(card.dataset.metricIdx)];
+        const report = findReportByMatch(m.reportMatch || m.reportId || m.match || "");
+        if (report) openReport(report.id);
+      });
+    });
+  }
+
+  async function loadDailyMetrics() {
+    renderMetrics(DAILY_METRICS);
+    if (window.location.protocol === "file:") return;
+    try {
+      const res = await fetch("data/daily_metrics.json", { cache: "no-store" });
+      if (!res.ok) return;
+      const fresh = await res.json();
+      if (fresh && Array.isArray(fresh.items) && fresh.items.length > 0) {
+        DAILY_METRICS = fresh;
+        renderMetrics(DAILY_METRICS);
+      }
+    } catch (_) {
+      // Fallback silently to window.__DC_DAILY_METRICS__
+    }
+  }
+
+  /* ========================================================================
+     4. WORD-BY-WORD BLUE-WAVE SCROLL-SCRUBBED REVEAL (Poetic signature)
+        Unrevealed: muted ink -> Active wave: #221fc3 / #6c69ff -> Settled: solid ink
+     ======================================================================== */
+  let revealGroups = [];
+
+  function tokenizeRevealElement(el) {
+    const mode = el.dataset.revealMode === "dark" ? "dark" : "light";
+    const text = el.textContent.trim().replace(/\s+/g, " ");
+    const tokens =
+      el.dataset.revealSplit === "char"
+        ? Array.from(text)
+        : text.match(/[A-Za-z0-9.\-+%]+|\s+|.{1}/g) || [text];
+    el.innerHTML = tokens
+      .map((t) => {
+        if (/^\s+$/.test(t)) return " ";
+        return `<span class="reveal-word">${escapeHtml(t)}</span>`;
+      })
+      .join("");
+    return {
+      el,
+      mode,
+      words: Array.from(el.querySelectorAll(".reveal-word")),
+    };
+  }
+
+  function updateScrollReveal() {
+    const vh = window.innerHeight || 800;
+    const scrollBottomGap = Math.max(0, document.documentElement.scrollHeight - (window.scrollY + vh));
+    revealGroups.forEach(({ el, mode, words }) => {
+      const rect = el.getBoundingClientRect();
+      const start = vh * 0.92;
+      const end = vh * 0.26;
+      let raw = (start - rect.top) / Math.max(140, start - end);
+      // Ensure bottom-most elements still finish cleanly when scrolled to page bottom
+      if (scrollBottomGap < 80 && rect.top < vh * 0.85) {
+        raw = Math.max(raw, 1 - scrollBottomGap / 80);
+      }
+      const progress = Math.max(0, Math.min(1, raw));
+      const total = Math.max(1, words.length);
+
+      words.forEach((w, i) => {
+        const wordStart = (i / total) * 0.72;
+        const local = (progress - wordStart) / 0.28;
+
+        if (local <= 0) {
+          w.style.opacity = mode === "dark" ? "0.24" : "0.18";
+          w.style.color = mode === "dark" ? "#ffffff" : "#000000";
+        } else if (local < 0.62) {
+          // Active rolling cobalt wave
+          w.style.opacity = "1";
+          w.style.color = mode === "dark" ? "#6c69ff" : "#221fc3";
+        } else {
+          // Settled crisp ink
+          w.style.opacity = "1";
+          w.style.color = mode === "dark" ? "#ffffff" : "#000000";
+        }
+      });
+    });
+  }
+
+  function rebuildScrollRevealGroup(el) {
+    if (!el) return;
+    const idx = revealGroups.findIndex((g) => g.el === el);
+    const group = tokenizeRevealElement(el);
+    if (idx >= 0) {
+      revealGroups[idx] = group;
+    } else {
+      revealGroups.push(group);
+    }
+    updateScrollReveal();
+  }
+
+  function initScrollReveal() {
+    const targets = Array.from(document.querySelectorAll("[data-reveal-text]"));
+    revealGroups = targets.map(tokenizeRevealElement);
+
+    window.addEventListener("scroll", () => requestAnimationFrame(updateScrollReveal), { passive: true });
+    window.addEventListener("resize", () => requestAnimationFrame(updateScrollReveal), { passive: true });
+    updateScrollReveal();
+  }
+
+  /* ========================================================================
+     5. ARCHIVE LIST (Roles-style hover-reveal)
+     ======================================================================== */
+  function renderFilters() {
+    const container = document.getElementById("archive-filters");
+    if (!container) return;
+
+    container.innerHTML = TRACKS.map((t) => {
+      const count = t.id === "all" ? REPORTS.length : REPORTS.filter((r) => r.track === t.id).length;
+      return `<button type="button" class="filter-pill ${activeTrack === t.id ? "is-active" : ""}" data-track="${t.id}">
+        ${escapeHtml(t.label)} <span style="opacity:.5;font-family:var(--font-mono);font-size:11px;">${count}</span>
+      </button>`;
+    }).join("");
+
+    container.querySelectorAll(".filter-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTrack = btn.dataset.track;
+        archivePage = 1;
+        renderFilters();
+        renderArchive();
+      });
+    });
+  }
+
+  function getFilteredReports() {
+    const q = searchQuery.trim().toLowerCase();
+    return REPORTS.filter((r) => {
+      if (activeTrack !== "all" && r.track !== activeTrack) return false;
+      if (!q) return true;
+      return (
+        r.title.toLowerCase().includes(q) ||
+        r.summary.toLowerCase().includes(q) ||
+        r.category.toLowerCase().includes(q) ||
+        r.filename.toLowerCase().includes(q)
+      );
+    });
+  }
+
+  function renderArchive() {
+    const list = document.getElementById("archive-list");
+    const empty = document.getElementById("archive-empty");
+    const pager = document.getElementById("archive-pagination");
+    if (!list || !empty) return;
+
+    const filtered = getFilteredReports();
+    empty.hidden = filtered.length > 0;
+
+    const totalPages = Math.max(1, Math.ceil(filtered.length / ARCHIVE_PAGE_SIZE));
+    if (archivePage > totalPages) archivePage = totalPages;
+    if (archivePage < 1) archivePage = 1;
+
+    const startIdx = (archivePage - 1) * ARCHIVE_PAGE_SIZE;
+    const pageItems = filtered.slice(startIdx, startIdx + ARCHIVE_PAGE_SIZE);
+
+    list.innerHTML = pageItems
+      .map(
+        (r, idx) => `
+      <button type="button" class="archive-row ${idx === 0 ? "is-active" : ""}" data-report-id="${escapeHtml(r.id)}" data-row-idx="${idx}">
+        <div class="archive-row-main">
+          <div class="archive-row-title"><span class="archive-row-title-text">${escapeHtml(r.title)}</span></div>
+          <div class="archive-row-cat">${escapeHtml(r.category)}</div>
+          <div class="archive-row-date">${escapeHtml(r.date)}</div>
+          <div class="archive-row-srcs">${r.sourceCount > 0 ? `[${r.sourceCount} 源]` : "专题"}</div>
+        </div>
+        <div class="archive-row-summary-wrap">
+          <div class="archive-row-summary-clip">
+            <p class="archive-row-summary">${escapeHtml(r.summary)}</p>
+          </div>
+        </div>
+      </button>
+    `
+      )
+      .join("");
+
+    const rows = Array.from(list.querySelectorAll(".archive-row"));
+    let activeRow = rows[0] || null;
+    let lastPointerX = null;
+    let lastPointerY = null;
+
+    const activateRow = (row) => {
+      if (!row || row === activeRow) return;
+      if (activeRow) activeRow.classList.remove("is-active");
+      row.classList.add("is-active");
+      activeRow = row;
+    };
+
+    // Only switch expanded row when the pointer actually moves (ignores synthetic hover from layout shifts)
+    list.onpointermove = (e) => {
+      if (lastPointerX !== null && Math.hypot(e.clientX - lastPointerX, e.clientY - lastPointerY) < 2) {
+        return;
+      }
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      const targetRow = e.target.closest(".archive-row");
+      if (targetRow) activateRow(targetRow);
+    };
+    list.onpointerleave = () => {
+      lastPointerX = null;
+      lastPointerY = null;
+    };
+
+    rows.forEach((row) => {
+      row.addEventListener("focus", () => activateRow(row));
+      row.addEventListener("click", () => openReport(row.dataset.reportId));
+    });
+
+    if (pager) {
+      if (filtered.length <= ARCHIVE_PAGE_SIZE) {
+        pager.innerHTML =
+          filtered.length > 0
+            ? `<div class="pagination-meta">共 ${filtered.length} 条（单页最多 ${ARCHIVE_PAGE_SIZE} 条）</div>`
+            : "";
+      } else {
+        const endNum = Math.min(startIdx + ARCHIVE_PAGE_SIZE, filtered.length);
+        const pageButtons = Array.from({ length: totalPages }, (_, i) => {
+          const p = i + 1;
+          return `<button type="button" class="page-btn ${p === archivePage ? "is-active" : ""}" data-page="${p}">${p}</button>`;
+        }).join("");
+
+        pager.innerHTML = `
+          <div class="pagination-meta">第 ${startIdx + 1}–${endNum} 条 / 共 ${filtered.length} 条（第 ${archivePage}/${totalPages} 页）</div>
+          <div class="pagination-controls">
+            <button type="button" class="page-btn" data-page-nav="prev" ${archivePage <= 1 ? "disabled" : ""}>← 上一页</button>
+            ${pageButtons}
+            <button type="button" class="page-btn" data-page-nav="next" ${archivePage >= totalPages ? "disabled" : ""}>下一页 →</button>
+          </div>
+        `;
+
+        const goToPage = (p) => {
+          archivePage = p;
+          renderArchive();
+          document.getElementById("archive")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        };
+
+        pager.querySelectorAll("[data-page]").forEach((btn) => {
+          btn.addEventListener("click", () => goToPage(Number(btn.dataset.page)));
+        });
+        pager.querySelector('[data-page-nav="prev"]')?.addEventListener("click", () => {
+          if (archivePage > 1) goToPage(archivePage - 1);
+        });
+        pager.querySelector('[data-page-nav="next"]')?.addEventListener("click", () => {
+          if (archivePage < totalPages) goToPage(archivePage + 1);
+        });
+      }
+    }
+  }
+
+  function initArchive() {
+    renderFilters();
+    renderArchive();
+    const searchInput = document.getElementById("archive-search");
+    searchInput?.addEventListener("input", () => {
+      searchQuery = searchInput.value;
+      archivePage = 1;
+      renderArchive();
+    });
+  }
+
+  /* ========================================================================
+     6. FEATURED DEEP-DIVE CAROUSEL
+     ======================================================================== */
+  function renderFeatured(animate = false) {
+    const slide = FEATURED[activeFeatured];
+    const numEl = document.getElementById("featured-numeral");
+    const metaEl = document.getElementById("featured-meta");
+    const quoteEl = document.getElementById("featured-quote");
+    const gapEl = document.getElementById("featured-gap");
+    const brandEl = document.getElementById("featured-brand");
+    const tabsEl = document.getElementById("featured-tabs");
+
+    const apply = () => {
+      numEl.textContent = slide.num;
+      metaEl.textContent = slide.meta;
+      quoteEl.textContent = slide.quote;
+      rebuildScrollRevealGroup(quoteEl);
+      gapEl.textContent = slide.gap;
+      brandEl.textContent = slide.brand;
+      brandEl.classList.remove("is-flashing");
+      void brandEl.offsetWidth;
+      brandEl.classList.add("is-flashing");
+      tabsEl.innerHTML = FEATURED.map(
+        (s, i) =>
+          `<button type="button" class="featured-tab ${i === activeFeatured ? "is-active" : ""}" data-tab="${i}">${escapeHtml(
+            s.tab
+          )}</button>`
+      ).join("");
+      tabsEl.querySelectorAll(".featured-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeFeatured = Number(btn.dataset.tab);
+          renderFeatured(true);
+        });
+      });
+      quoteEl.classList.remove("is-switching");
+    };
+
+    if (animate) {
+      quoteEl.classList.add("is-switching");
+      setTimeout(apply, 180);
+    } else {
+      apply();
+    }
+  }
+
+  function initFeatured() {
+    renderFeatured(false);
+    document.getElementById("featured-prev")?.addEventListener("click", () => {
+      activeFeatured = (activeFeatured - 1 + FEATURED.length) % FEATURED.length;
+      renderFeatured(true);
+    });
+    document.getElementById("featured-next")?.addEventListener("click", () => {
+      activeFeatured = (activeFeatured + 1) % FEATURED.length;
+      renderFeatured(true);
+    });
+    document.getElementById("featured-read-btn")?.addEventListener("click", () => {
+      const report = findReportByMatch(FEATURED[activeFeatured].match);
+      if (report) openReport(report.id);
+    });
+  }
+
+  /* ========================================================================
+     7. 快速检索与订阅 (Search DB -> Matches OR Add to Subscription Queue)
+     ======================================================================== */
+  function loadQueue() {
+    try {
+      const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveQueue(list) {
+    localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(list));
+  }
+
+  function renderQueue() {
+    const list = loadQueue();
+    const countEl = document.getElementById("queue-count");
+    const ul = document.getElementById("queue-list");
+    const empty = document.getElementById("queue-empty");
+    if (!ul || !countEl || !empty) return;
+
+    countEl.textContent = String(list.length);
+    empty.hidden = list.length > 0;
+
+    ul.innerHTML = list
+      .map(
+        (item, idx) => `
+      <li class="queue-item">
+        <div>
+          <span class="queue-item-tag">专题研究</span>
+          <span>${escapeHtml(item.topic)}</span>
+          <span class="queue-item-meta">${escapeHtml(item.createdAt)}</span>
+        </div>
+        <button type="button" class="queue-remove" data-remove-idx="${idx}" aria-label="移除订阅">×</button>
+      </li>
+    `
+      )
+      .join("");
+
+    ul.querySelectorAll(".queue-remove").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = loadQueue();
+        next.splice(Number(btn.dataset.removeIdx), 1);
+        saveQueue(next);
+        renderQueue();
+      });
+    });
+  }
+
+  function addToQueue(topic) {
+    const cleaned = topic.trim();
+    if (!cleaned) return false;
+    const queue = loadQueue();
+    if (queue.some((it) => it.topic.toLowerCase() === cleaned.toLowerCase())) {
+      return false;
+    }
+    const now = new Date();
+    const createdAt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+      now.getDate()
+    ).padStart(2, "0")}`;
+    queue.unshift({
+      topic: cleaned,
+      type: "专题研究",
+      status: "queued",
+      createdAt,
+    });
+    saveQueue(queue);
+    renderQueue();
+    return true;
+  }
+
+  function initSearchAndSubscribe() {
+    const input = document.getElementById("prompt-search-input");
+    const tw = document.getElementById("prompt-typewriter");
+    const submit = document.getElementById("prompt-search-submit");
+    const outcome = document.getElementById("search-outcome");
+    const dbStatus = document.getElementById("prompt-db-status");
+    if (!input || !tw || !outcome) return;
+
+    if (dbStatus) dbStatus.textContent = `KB Index · ${REPORTS.length} docs`;
+
+    const phrases = [
+      "输入 8797 / S-CORE / 星火 检索现有报告…",
+      "输入未收录课题，例如：车载卫星通信…",
+      "检索不到将自动提示加入专题研究订阅队列…",
+    ];
+    let pIdx = 0;
+    let cIdx = 0;
+    let deleting = false;
+
+    const tick = () => {
+      if (document.activeElement === input || input.value.length > 0) {
+        tw.classList.add("is-hidden");
+        setTimeout(tick, 400);
+        return;
+      }
+      tw.classList.remove("is-hidden");
+      const current = phrases[pIdx];
+      if (!deleting) {
+        cIdx++;
+        tw.textContent = current.slice(0, cIdx);
+        if (cIdx >= current.length) {
+          deleting = true;
+          setTimeout(tick, 1800);
+          return;
+        }
+        setTimeout(tick, 68);
+      } else {
+        cIdx--;
+        tw.textContent = current.slice(0, cIdx);
+        if (cIdx <= 0) {
+          deleting = false;
+          pIdx = (pIdx + 1) % phrases.length;
+          setTimeout(tick, 320);
+          return;
+        }
+        setTimeout(tick, 34);
+      }
+    };
+    tick();
+
+    const executeSearch = (val) => {
+      const q = (val !== undefined ? val : input.value).trim();
+      if (!q) {
+        outcome.hidden = true;
+        return;
+      }
+      const ql = q.toLowerCase();
+      const matches = REPORTS.filter(
+        (r) =>
+          r.title.toLowerCase().includes(ql) ||
+          r.summary.toLowerCase().includes(ql) ||
+          r.category.toLowerCase().includes(ql) ||
+          r.filename.toLowerCase().includes(ql) ||
+          r.content.toLowerCase().includes(ql)
+      );
+
+      outcome.hidden = false;
+
+      if (matches.length > 0) {
+        outcome.innerHTML = `
+          <div class="outcome-header">
+            <span>检索「<strong>${escapeHtml(q)}</strong>」命中 <strong>${matches.length}</strong> 篇知识库文章：</span>
+            <button type="button" class="queue-link-btn" id="btn-sync-archive">同步到上方归档</button>
+          </div>
+          <div class="outcome-list">
+            ${matches
+              .slice(0, 6)
+              .map(
+                (r) => `
+              <button type="button" class="outcome-item" data-open-report="${escapeHtml(r.id)}">
+                <span class="outcome-item-title">${escapeHtml(r.title)}</span>
+                <span class="outcome-item-meta">${escapeHtml(r.category)} · ${escapeHtml(r.date)}</span>
+              </button>
+            `
+              )
+              .join("")}
+          </div>
+        `;
+        outcome.querySelectorAll("[data-open-report]").forEach((btn) => {
+          btn.addEventListener("click", () => openReport(btn.dataset.openReport));
+        });
+        outcome.querySelector("#btn-sync-archive")?.addEventListener("click", () => {
+          searchQuery = q;
+          activeTrack = "all";
+          archivePage = 1;
+          const archiveInput = document.getElementById("archive-search");
+          if (archiveInput) archiveInput.value = q;
+          renderFilters();
+          renderArchive();
+          scrollToSelector("#archive");
+        });
+      } else {
+        const exists = loadQueue().some((it) => it.topic.toLowerCase() === ql);
+        outcome.innerHTML = `
+          <div class="outcome-header outcome-header--miss">
+            <span>知识库暂未收录「<strong>${escapeHtml(q)}</strong>」，是否加入订阅队列进行专题研究？</span>
+            <button type="button" class="pill pill--light" id="btn-add-subscription" ${exists ? "disabled" : ""}>
+              ${exists ? "已在订阅队列中" : "+ 加入订阅队列（专题研究）"}
+            </button>
+          </div>
+        `;
+        outcome.querySelector("#btn-add-subscription")?.addEventListener("click", (e) => {
+          const added = addToQueue(q);
+          e.currentTarget.textContent = added ? "已加入订阅队列 ✓" : "已在订阅队列中";
+          e.currentTarget.disabled = true;
+        });
+      }
+    };
+
+    submit?.addEventListener("click", () => executeSearch());
+    input.addEventListener("input", () => {
+      if (input.value.length > 0) tw.classList.add("is-hidden");
+    });
+    input.addEventListener("focus", () => tw.classList.add("is-hidden"));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") executeSearch();
+    });
+    document.querySelectorAll(".prompt-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const q = chip.dataset.quickQuery || "";
+        input.value = q;
+        tw.classList.add("is-hidden");
+        executeSearch(q);
+      });
+    });
+
+    document.getElementById("btn-export-queue")?.addEventListener("click", () => {
+      const data = {
+        exportedAt: new Date().toISOString(),
+        type: "subscription_queue",
+        items: loadQueue(),
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "subscription_queue.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("btn-clear-queue")?.addEventListener("click", () => {
+      saveQueue([]);
+      renderQueue();
+    });
+
+    renderQueue();
+  }
+
+  /* ========================================================================
+     8. #221FC3 CURSOR PIXEL TRAIL ON DIGITAL COCKPIT BOT INFO BAND
+     ======================================================================== */
+  function initPixelTrail() {
+    const band = document.getElementById("bot-entry");
+    const layer = document.getElementById("pixel-trail-layer");
+    if (!band || !layer) return;
+
+    let lastSpawn = 0;
+    let lastX = -999;
+    let lastY = -999;
+
+    band.addEventListener("pointermove", (e) => {
+      const now = performance.now();
+      const rect = band.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const dist = Math.hypot(x - lastX, y - lastY);
+
+      if (now - lastSpawn < 28 || dist < 18) return;
+      lastSpawn = now;
+      lastX = x;
+      lastY = y;
+
+      const dot = document.createElement("span");
+      dot.className = "trail-pixel";
+      dot.style.left = `${Math.round(x / 20) * 20}px`;
+      dot.style.top = `${Math.round(y / 20) * 20}px`;
+      layer.appendChild(dot);
+
+      setTimeout(() => dot.remove(), 1150);
+    });
+  }
+
+  /* ========================================================================
+     9. CLEAN MARKDOWN RENDERER FOR /WRITING SERIF READER
+     ======================================================================== */
+  function renderInline(raw) {
+    const supStore = [];
+    let s = raw.replace(/<sup>(.*?)<\/sup>/gi, (_, inner) => {
+      const idx = supStore.push(`<sup>${escapeHtml(inner)}</sup>`) - 1;
+      return `@@SUP_${idx}@@`;
+    });
+
+    s = escapeHtml(s);
+    s = s.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
+    s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => `<img src="${url}" alt="${alt}" loading="lazy" />`);
+    s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
+      if (url.endsWith(".md")) {
+        const targetFile = url.split("/").pop();
+        const found = REPORTS.find((r) => r.filename === targetFile);
+        if (found) {
+          return `<a href="#/report/${encodeURIComponent(found.id)}" data-internal-report="${escapeHtml(found.id)}">${label}</a>`;
+        }
+      }
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    });
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    s = s.replace(/@@SUP_(\d+)@@/g, (_, idx) => supStore[Number(idx)] || "");
+    return s;
+  }
+
+  function renderMarkdown(md) {
+    const lines = md.replace(/\r\n/g, "\n").split("\n");
+    const out = [];
+    let i = 0;
+
+    while (i < lines.length && lines[i].trim() === "") i++;
+    if (i < lines.length && lines[i].trim().startsWith("# ")) {
+      i++;
+    }
+
+    while (i < lines.length) {
+      const trimmed = lines[i].trim();
+      if (!trimmed) {
+        i++;
+        continue;
+      }
+
+      if (trimmed.startsWith("```")) {
+        const buf = [];
+        i++;
+        while (i < lines.length && !lines[i].trim().startsWith("```")) {
+          buf.push(escapeHtml(lines[i]));
+          i++;
+        }
+        i++;
+        out.push(`<pre><code>${buf.join("\n")}</code></pre>`);
+        continue;
+      }
+
+      const hm = trimmed.match(/^(#{2,4})\s+(.*)$/);
+      if (hm) {
+        const level = hm[1].length;
+        out.push(`<h${level}>${renderInline(hm[2])}</h${level}>`);
+        i++;
+        continue;
+      }
+
+      if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+        out.push(`<hr style="border:0;border-top:1px solid var(--r-line);margin:2em 0;" />`);
+        i++;
+        continue;
+      }
+
+      if (trimmed.startsWith(">")) {
+        const buf = [];
+        while (i < lines.length && lines[i].trim().startsWith(">")) {
+          buf.push(lines[i].trim().replace(/^>\s?/, ""));
+          i++;
+        }
+        out.push(`<blockquote><p>${buf.map(renderInline).join("<br />")}</p></blockquote>`);
+        continue;
+      }
+
+      if (trimmed.includes("|") && i + 1 < lines.length && /^\|?[\s:|-]+\|/.test(lines[i + 1].trim())) {
+        const parseRow = (r) =>
+          r
+            .trim()
+            .replace(/^\||\|$/g, "")
+            .split("|")
+            .map((c) => c.trim());
+
+        const headers = parseRow(trimmed);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim().includes("|") && lines[i].trim() !== "") {
+          rows.push(parseRow(lines[i]));
+          i++;
+        }
+        out.push(
+          `<div class="reader-table-wrap"><table><thead><tr>${headers
+            .map((h) => `<th>${renderInline(h)}</th>`)
+            .join("")}</tr></thead><tbody>${rows
+            .map((row) => `<tr>${row.map((c) => `<td>${renderInline(c)}</td>`).join("")}</tr>`)
+            .join("")}</tbody></table></div>`
+        );
+        continue;
+      }
+
+      if (/^[-*]\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+          items.push(lines[i].trim().replace(/^[-*]\s+/, ""));
+          i++;
+        }
+        out.push(`<ul>${items.map((it) => `<li>${renderInline(it)}</li>`).join("")}</ul>`);
+        continue;
+      }
+
+      if (/^\d+\.\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+          items.push(lines[i].trim().replace(/^\d+\.\s+/, ""));
+          i++;
+        }
+        out.push(`<ol>${items.map((it) => `<li>${renderInline(it)}</li>`).join("")}</ol>`);
+        continue;
+      }
+
+      if (/^!\[.*\]\(.*\)$/.test(trimmed)) {
+        out.push(renderInline(trimmed));
+        i++;
+        continue;
+      }
+
+      const pBuf = [trimmed];
+      i++;
+      while (
+        i < lines.length &&
+        lines[i].trim() !== "" &&
+        !/^(#{1,4}\s|>|\|```|[-*]\s|\d+\.\s|!\[)/.test(lines[i].trim())
+      ) {
+        if (lines[i].trim().includes("|") && i + 1 < lines.length && /^\|?[\s:|-]+\|/.test(lines[i + 1].trim())) {
+          break;
+        }
+        pBuf.push(lines[i].trim());
+        i++;
+      }
+      const prevOut = out[out.length - 1] || "";
+      const followsImage = /^<img\b/.test(prevOut) || /^<p><img\b/.test(prevOut);
+      const isCaption = followsImage && /^(图|表|Figure|Fig\.)\s*\d*\s*[:：]/i.test(trimmed);
+      out.push(`<p${isCaption ? ' class="reader-caption"' : ""}>${renderInline(pBuf.join(" "))}</p>`);
+    }
+
+    return out.join("\n");
+  }
+
+  /* ========================================================================
+     10. ROUTING: PORTAL (#/), READER (#/report/<id>), BOT INFO (#/bot)
+     ======================================================================== */
+  function openReport(id) {
+    window.location.hash = `#/report/${encodeURIComponent(id)}`;
+  }
+
+  function showPortal() {
+    const wasSubView = document.body.classList.contains("is-reader");
+    window.__DC_BOT_INFO__?.onLeave?.();
+    currentReportId = null;
+    document.body.classList.remove("is-reader");
+    document.getElementById("portal-wrapper").hidden = false;
+    document.getElementById("reader-view").hidden = true;
+    document.getElementById("bot-view").hidden = true;
+    document.title = "DC INSIGHT — Digital Cockpit Bot 知识库";
+
+    if (wasSubView) {
+      playBlueSweep({ withLogo: true, quick: true, readerTone: true, blackHoldMs: 440 });
+      window.scrollTo({ top: lastPortalScrollY, behavior: "instant" });
+      const mainEl = document.getElementById("portal-main");
+      const headerEl = document.getElementById("site-header");
+      if (mainEl) mainEl.classList.remove("is-returning");
+      if (headerEl) headerEl.classList.remove("is-returning");
+      sweepTimers.push(
+        setTimeout(() => {
+          if (mainEl) {
+            void mainEl.offsetWidth;
+            mainEl.classList.add("is-returning");
+          }
+          if (headerEl) {
+            void headerEl.offsetWidth;
+            headerEl.classList.add("is-returning");
+          }
+        }, 640)
+      );
+    }
+
+    requestAnimationFrame(() => window.dispatchEvent(new Event("scroll")));
+  }
+
+  function showBotInfo() {
+    if (!document.body.classList.contains("is-reader")) {
+      lastPortalScrollY = window.scrollY;
+    }
+    if (hasRoutedOnce && document.getElementById("bot-view").hidden) {
+      playBlueSweep({ withLogo: true, quick: true, readerTone: false, blackHoldMs: 360 });
+    }
+    currentReportId = null;
+    document.body.classList.add("is-reader");
+    document.getElementById("portal-wrapper").hidden = true;
+    document.getElementById("reader-view").hidden = true;
+    document.getElementById("bot-view").hidden = false;
+    document.title = "Digital Cockpit Bot Info — DC INSIGHT";
+    window.scrollTo({ top: 0, behavior: "instant" });
+    window.__DC_BOT_INFO__?.onEnter?.();
+  }
+
+  function showReader(id) {
+    const idx = REPORTS.findIndex((r) => r.id === id);
+    const report = idx >= 0 ? REPORTS[idx] : REPORTS[0];
+    if (!report) return showPortal();
+
+    window.__DC_BOT_INFO__?.onLeave?.();
+    if (!document.body.classList.contains("is-reader")) {
+      lastPortalScrollY = window.scrollY;
+    }
+    // Play quick DC INSIGHT flash on reader-matched surface (480ms) -> 4-layer Blue wipe
+    playBlueSweep({ withLogo: true, quick: true, readerTone: true, blackHoldMs: 480 });
+
+    currentReportId = report.id;
+    document.body.classList.add("is-reader");
+    document.getElementById("portal-wrapper").hidden = true;
+    document.getElementById("bot-view").hidden = true;
+    document.getElementById("reader-view").hidden = false;
+
+    document.getElementById("reader-category").textContent = report.category;
+    document.getElementById("reader-date").textContent = report.date;
+    document.getElementById("reader-readtime").textContent = `约 ${report.readMinutes} 分钟阅读`;
+    document.getElementById("reader-sources").textContent =
+      report.sourceCount > 0 ? `${report.sourceCount} 篇文献溯源` : "专题综述";
+    document.getElementById("reader-title").innerHTML = escapeHtml(report.title).replace(
+      /\d{4}-\d{2}-\d{2}/g,
+      (d) => `<span style="white-space:nowrap">${d}</span>`
+    );
+    document.getElementById("reader-filepath").textContent = `reports/${report.relPath}`;
+
+    const contentEl = document.getElementById("reader-content");
+    contentEl.innerHTML = renderMarkdown(report.content);
+    contentEl.querySelectorAll("[data-internal-report]").forEach((a) => {
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        openReport(a.dataset.internalReport);
+      });
+    });
+
+    const prevBtn = document.getElementById("reader-prev");
+    const nextBtn = document.getElementById("reader-next");
+    const prevTitle = document.getElementById("reader-prev-title");
+    const nextTitle = document.getElementById("reader-next-title");
+
+    if (idx > 0) {
+      prevBtn.disabled = false;
+      prevTitle.textContent = REPORTS[idx - 1].title;
+      prevBtn.onclick = () => openReport(REPORTS[idx - 1].id);
+    } else {
+      prevBtn.disabled = true;
+      prevTitle.textContent = "已是最新一篇";
+      prevBtn.onclick = null;
+    }
+
+    if (idx < REPORTS.length - 1) {
+      nextBtn.disabled = false;
+      nextTitle.textContent = REPORTS[idx + 1].title;
+      nextBtn.onclick = () => openReport(REPORTS[idx + 1].id);
+    } else {
+      nextBtn.disabled = true;
+      nextTitle.textContent = "已是最后一篇";
+      nextBtn.onclick = null;
+    }
+
+    document.title = `${report.title} — DC INSIGHT`;
+    renderReaderFeedback(report.id);
+    window.scrollTo({ top: 0, behavior: "instant" });
+    updateReaderProgress();
+
+    // Sync staggered editorial paper-lift entrance with the departing blue wave
+    const articleEl = document.querySelector(".reader-article");
+    if (articleEl) {
+      articleEl.classList.remove("is-entering");
+      sweepTimers.push(
+        setTimeout(() => {
+          void articleEl.offsetWidth;
+          articleEl.classList.add("is-entering");
+        }, 720)
+      );
+    }
+  }
+
+  function updateReaderProgress() {
+    const bar = document.getElementById("reader-progress");
+    if (!bar || !currentReportId) return;
+    const h = document.documentElement;
+    const scrollable = h.scrollHeight - h.clientHeight;
+    const pct = scrollable > 0 ? Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100)) : 0;
+    bar.style.width = `${pct.toFixed(1)}%`;
+  }
+
+  function handleRoute() {
+    const hash = window.location.hash || "#/";
+    if (hash.startsWith("#/report/")) {
+      showReader(decodeURIComponent(hash.slice("#/report/".length)));
+    } else if (hash === "#/bot" || hash.startsWith("#/bot/")) {
+      showBotInfo();
+    } else {
+      showPortal();
+    }
+    hasRoutedOnce = true;
+  }
+
+  function scrollToSelector(sel) {
+    if (window.location.hash.startsWith("#/report/") || window.location.hash === "#/bot") {
+      window.location.hash = "#/";
+      setTimeout(() => {
+        document.querySelector(sel)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
+    } else {
+      document.querySelector(sel)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  function initReaderTheme() {
+    const btn = document.getElementById("reader-theme-toggle");
+    if (!btn) return;
+    const saved = localStorage.getItem("dc_reader_theme") || "light";
+    document.documentElement.setAttribute("data-reader-theme", saved);
+    btn.textContent = saved === "dark" ? "Light" : "Dark";
+
+    btn.addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-reader-theme") || "light";
+      const next = cur === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-reader-theme", next);
+      localStorage.setItem("dc_reader_theme", next);
+      btn.textContent = next === "dark" ? "Light" : "Dark";
+    });
+
+    window.addEventListener("scroll", () => requestAnimationFrame(updateReaderProgress), { passive: true });
+  }
+
+  /* ========================================================================
+     10.5 ARTICLE FEEDBACK (赞 / 踩) — per-report votes persisted in localStorage
+     ======================================================================== */
+  const FEEDBACK_STORAGE_KEY = "dc_report_feedback_v1";
+
+  function loadFeedbackStore() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(FEEDBACK_STORAGE_KEY) || "{}");
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function renderReaderFeedback(id) {
+    const root = document.getElementById("reader-feedback");
+    if (!root) return;
+    const rec = loadFeedbackStore()[id] || {};
+    root.querySelectorAll("[data-feedback]").forEach((btn) => {
+      const type = btn.dataset.feedback;
+      const active = rec.vote === type;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+      const countEl = btn.querySelector("[data-feedback-count]");
+      if (countEl) countEl.textContent = String(rec[type] || 0);
+    });
+  }
+
+  function voteReaderFeedback(type) {
+    if (!currentReportId) return;
+    const store = loadFeedbackStore();
+    const rec = store[currentReportId] || { vote: null, up: 0, down: 0 };
+    if (rec.vote === type) {
+      rec[type] = Math.max(0, (rec[type] || 0) - 1);
+      rec.vote = null;
+    } else {
+      if (rec.vote) rec[rec.vote] = Math.max(0, (rec[rec.vote] || 0) - 1);
+      rec[type] = (rec[type] || 0) + 1;
+      rec.vote = type;
+    }
+    store[currentReportId] = rec;
+    try {
+      localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(store));
+    } catch (_) {
+      // Ignore storage quota / privacy mode errors
+    }
+    renderReaderFeedback(currentReportId);
+  }
+
+  function initReaderFeedback() {
+    document.querySelectorAll("#reader-feedback [data-feedback]").forEach((btn) => {
+      btn.addEventListener("click", () => voteReaderFeedback(btn.dataset.feedback));
+    });
+  }
+
+  /* ========================================================================
+     11. GLOBAL ACTIONS & STATS
+     ======================================================================== */
+  async function loadDynamicInterfaces() {
+    if (window.location.protocol === "file:") return;
+    try {
+      const [reportsRes, featuredRes] = await Promise.all([
+        fetch("data/reports.json", { cache: "no-store" }),
+        fetch("data/featured_deep_dives.json", { cache: "no-store" }),
+      ]);
+      if (reportsRes.ok) {
+        const freshReports = await reportsRes.json();
+        if (freshReports && Array.isArray(freshReports.reports)) {
+          DATA = freshReports;
+          REPORTS = freshReports.reports;
+          updateGlobalStats();
+          renderFilters();
+          renderArchive();
+          const dbStatus = document.getElementById("prompt-db-status");
+          if (dbStatus) dbStatus.textContent = `KB Index · ${REPORTS.length} docs`;
+        }
+      }
+      if (featuredRes.ok) {
+        const freshFeat = await featuredRes.json();
+        if (freshFeat && Array.isArray(freshFeat.items) && freshFeat.items.length > 0) {
+          FEATURED = freshFeat.items;
+          if (activeFeatured >= FEATURED.length) activeFeatured = 0;
+          renderFeatured(false);
+        }
+      }
+    } catch (_) {
+      // Fallback silently to mirrored window.__DC_* globals
+    }
+  }
+
+  function updateGlobalStats() {
+    const latestDaily = REPORTS.find((r) => r.track === "daily") || REPORTS[0];
+    document.getElementById("hero-date").textContent = (DATA.generatedAt || "2026-12-15").replace(/-/g, ".");
+    document.getElementById("hero-count").textContent = `${DATA.totalReports} 篇已核验报告`;
+    document.getElementById("footer-total-reports").textContent = String(DATA.totalReports);
+    document.getElementById("footer-total-dates").textContent = String((DATA.dates || []).length);
+    document.getElementById("footer-updated-date").textContent = DATA.generatedAt || "2026-12-15";
+
+    if (latestDaily) {
+      const summaryEl = document.getElementById("daily-cta-summary");
+      if (summaryEl) summaryEl.textContent = latestDaily.summary;
+    }
+  }
+
+  function initGlobalActions() {
+    updateGlobalStats();
+
+    document.querySelectorAll("[data-scroll]").forEach((el) => {
+      el.addEventListener("click", (e) => {
+        e.preventDefault();
+        scrollToSelector(el.dataset.scroll);
+      });
+    });
+
+    document.querySelectorAll("[data-track-jump]").forEach((el) => {
+      el.addEventListener("click", () => {
+        activeTrack = el.dataset.trackJump;
+        searchQuery = "";
+        archivePage = 1;
+        const archiveInput = document.getElementById("archive-search");
+        if (archiveInput) archiveInput.value = "";
+        renderFilters();
+        renderArchive();
+        scrollToSelector("#archive");
+      });
+    });
+
+    const openLatestDaily = () => {
+      const latestDaily = REPORTS.find((r) => r.track === "daily") || REPORTS[0];
+      if (latestDaily) openReport(latestDaily.id);
+    };
+    document.getElementById("btn-latest-daily")?.addEventListener("click", openLatestDaily);
+    document.getElementById("cta-open-latest")?.addEventListener("click", openLatestDaily);
+    document.getElementById("bot-header-latest")?.addEventListener("click", openLatestDaily);
+    document.getElementById("bot-open-latest-daily")?.addEventListener("click", openLatestDaily);
+    document.getElementById("cta-open-harmony")?.addEventListener("click", () => {
+      const hs = findReportByMatch("HarmonySpace");
+      if (hs) openReport(hs.id);
+    });
+  }
+
+  // Boot
+  initPreloader();
+  initGlobalActions();
+  loadDailyMetrics();
+  initSmartHeader();
+  initArchive();
+  initFeatured();
+  initSearchAndSubscribe();
+  initPixelTrail();
+  initReaderTheme();
+  initReaderFeedback();
+  initScrollReveal();
+  loadDynamicInterfaces();
+
+  window.addEventListener("hashchange", handleRoute);
+  handleRoute();
+})();

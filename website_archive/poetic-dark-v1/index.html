@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DC INSIGHT — Digital Cockpit Bot 知识库</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="bot-info.css" />
+</head>
+
+<body>
+  <!-- Exact 1:1 Poetic 4-Layer Stacked Wipe (Black -> #221fc3 -> #4744e6 -> #6c69ff) -->
+  <div id="intro-preloader" class="intro-preloader" aria-hidden="true">
+    <div id="wipe-layer-black" class="wipe-layer wipe-layer--black">
+      <div id="wipe-logo-wrap" class="wipe-logo-wrap">
+        <div class="wipe-wordmark">
+          <span class="brand-square brand-square--lg"></span>
+          <span>DC INSIGHT</span>
+        </div>
+        <div class="wipe-bar-track">
+          <span id="wipe-bar-fill" class="wipe-bar-fill"></span>
+        </div>
+      </div>
+    </div>
+    <div class="wipe-layer wipe-layer--blue-1"></div>
+    <div class="wipe-layer wipe-layer--blue-2"></div>
+    <div class="wipe-layer wipe-layer--blue-3"></div>
+  </div>
+
+  <!-- Smart Sticky Header (Hides on scroll down, slides in on scroll up) -->
+  <header id="site-header" class="site-header">
+    <div id="portal-return-bar" class="portal-return-bar" aria-hidden="true"></div>
+    <div class="header-inner">
+      <a href="#/" class="brand-lockup" aria-label="DC INSIGHT 首页">
+        <span class="brand-square"></span>
+        <span class="brand-text">DC INSIGHT</span>
+      </a>
+
+      <nav class="header-nav" aria-label="主导航">
+        <a href="#/" data-nav="home">概览</a>
+        <a href="#archive" data-scroll="#archive">归档</a>
+        <a href="#featured" data-scroll="#featured">深析</a>
+        <a href="#subscribe" data-scroll="#subscribe">检索与订阅</a>
+        <a href="#/bot">Bot Info</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="btn-latest-daily" class="pill pill--solid" type="button">最新日报</button>
+        <a href="#subscribe" data-scroll="#subscribe" class="pill pill--ghost">检索与订阅</a>
+      </div>
+
+      <button id="btn-mobile-menu" class="mobile-menu-btn" type="button" aria-label="打开菜单">
+        <span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Drawer -->
+  <div id="mobile-drawer" class="mobile-drawer" hidden>
+    <div class="mobile-drawer-backdrop"></div>
+    <div class="mobile-drawer-panel">
+      <div class="mobile-drawer-head">
+        <span class="brand-lockup">
+          <span class="brand-square"></span>
+          <span class="brand-text">DC INSIGHT</span>
+        </span>
+        <button id="btn-mobile-close" class="pill pill--ghost" type="button">关闭</button>
+      </div>
+      <div class="mobile-drawer-links">
+        <a href="#/" data-mobile-nav>概览首页</a>
+        <a href="#archive" data-scroll="#archive" data-mobile-nav>近期报告与专题索引</a>
+        <a href="#featured" data-scroll="#featured" data-mobile-nav>重点深析</a>
+        <a href="#subscribe" data-scroll="#subscribe" data-mobile-nav>快速检索与订阅</a>
+        <a href="#/bot" data-mobile-nav>Digital Cockpit Bot Info</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       VIEW 1: KNOWLEDGE BASE PORTAL
+       ========================================================= -->
+  <div id="portal-wrapper" class="portal-wrapper">
+    <main id="portal-main" class="portal-main">
+      <!-- 1. HERO -->
+      <section class="hero section-gutter">
+        <div class="hero-top">
+          <div class="eyebrow">
+            <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+            <span>DIGITAL COCKPIT KNOWLEDGE BASE · <span id="hero-date">2026.12.15</span></span>
+          </div>
+          <h1 class="display-title hero-blue-wave">
+            Digital Cockpit Insight Bot<br />
+            追寻座舱技术
+          </h1>
+        </div>
+
+        <div class="hero-bottom">
+          <p class="hero-lead">
+            持续归档数字座舱每日动态、芯片与舱驾一体、端侧大模型、车用 OS 及车载健康专题研究，保留原始 <code>[Doc-XX]</code> 证据链与信息边界说明。
+          </p>
+          <div class="hero-meta">
+            <span id="hero-count">18 篇已核验报告</span>
+            <span class="meta-sep">/</span>
+            <span id="metrics-sync-badge">daily_metrics.json</span>
+          </div>
+        </div>
+        <hr class="hairline-rule" />
+      </section>
+
+      <!-- 2. 4-COLUMN SELF-UPDATING METRIC CARDS (reads data/daily_metrics.json) -->
+      <section class="metrics-section section-gutter" aria-label="日报四个关键数字">
+        <div class="metrics-grid" id="metrics-grid">
+          <!-- Populated dynamically from data/daily_metrics.json -->
+        </div>
+      </section>
+
+      <!-- 3. OPEN LATEST DAILY REPORT (Directly beneath the 4 key metrics, dark band) -->
+      <section class="daily-cta-section section-gutter" aria-label="打开最新一期日报">
+        <div class="daily-cta-card grain-dark">
+          <span class="corner-pixel corner-pixel--top" aria-hidden="true"></span>
+          <div class="daily-cta-inner">
+            <div class="daily-cta-left">
+              <div class="eyebrow eyebrow--on-dark">
+                <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+                <span>LATEST DAILY REPORT</span>
+              </div>
+              <h2 class="daily-cta-title scroll-reveal-text" data-reveal-text data-reveal-mode="dark">
+                打开最新日报
+              </h2>
+              <p id="daily-cta-summary" class="daily-cta-summary"></p>
+            </div>
+            <div class="daily-cta-actions">
+              <button id="cta-open-latest" class="pill pill--light pill--lg" type="button">阅读最新技术洞察日报 →</button>
+              <button id="cta-open-harmony" class="pill pill--ghost-dark pill--lg" type="button">HarmonySpace 6
+                调研</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. ARCHIVE: 近期报告与专题索引 (Roles-style hover-reveal list) -->
+      <section id="archive" class="archive-section section-gutter">
+        <div class="archive-header">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+              <span>ARCHIVE · 知识库索引</span>
+            </div>
+            <h2 class="section-heading section-heading--left scroll-reveal-text" data-reveal-text>
+              近期报告与专题索引
+            </h2>
+          </div>
+
+          <div class="archive-controls">
+            <div class="archive-search-wrap">
+              <input id="archive-search" type="search" placeholder="筛选标题、芯片、车型或关键词…" aria-label="筛选报告" />
+            </div>
+            <div id="archive-filters" class="archive-filters" role="tablist" aria-label="按赛道筛选"></div>
+          </div>
+        </div>
+
+        <div id="archive-list" class="archive-list">
+          <!-- Populated dynamically by app.js with hover-reveal summaries -->
+        </div>
+        <div id="archive-pagination" class="archive-pagination" aria-label="归档分页"></div>
+        <div id="archive-empty" class="archive-empty" hidden>
+          知识库中暂无匹配报告，可前往下方「快速检索与订阅」加入专题研究队列。
+        </div>
+      </section>
+
+      <!-- 5. FEATURED DEEP-DIVE CAROUSEL (Below Archive) -->
+      <section id="featured" class="featured-band grain-dark" aria-label="重点深析">
+        <div class="featured-inner">
+          <div class="featured-top-row">
+            <div id="featured-numeral" class="featured-numeral">01</div>
+            <div class="featured-controls">
+              <button id="featured-prev" class="circle-arrow" type="button" aria-label="上一篇深析">←</button>
+              <button id="featured-next" class="circle-arrow" type="button" aria-label="下一篇深析">→</button>
+            </div>
+          </div>
+
+          <div class="featured-body">
+            <div class="featured-eyebrow">
+              <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+              <span id="featured-meta">芯片与舱驾 · 2026-12-15 · 5 篇文献溯源</span>
+            </div>
+            <blockquote id="featured-quote" class="featured-quote scroll-reveal-text" data-reveal-text
+              data-reveal-mode="dark"></blockquote>
+            <div class="featured-cta-row">
+              <button id="featured-read-btn" class="pill pill--light" type="button">阅读深析全文 →</button>
+              <span id="featured-gap" class="featured-gap"></span>
+            </div>
+          </div>
+
+          <div class="featured-bottom-row">
+            <div id="featured-brand" class="featured-brand">AL-A2 / 8797</div>
+            <div id="featured-tabs" class="featured-tabs" role="tablist" aria-label="切换重点深析"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. 快速检索与订阅 (Search KB -> Return matches OR Add to Subscription Queue) -->
+      <section id="subscribe" class="subscribe-section section-gutter" aria-label="快速检索与订阅">
+        <div class="subscribe-grid">
+          <div class="subscribe-intro">
+            <div class="eyebrow">
+              <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+              <span>SEARCH & SUBSCRIBE</span>
+            </div>
+            <h2 class="section-heading section-heading--left scroll-reveal-text" data-reveal-text>
+              快速检索与订阅
+            </h2>
+            <p class="subscribe-desc">
+              输入想查的芯片、车型、架构或座舱技术关键词。系统优先检索本地知识库并返回匹配文章；若库内尚未收录，可一键加入<strong>订阅队列（专题研究）</strong>，交由 Digital Cockpit
+              Insight Bot
+              后续跟进采集。
+            </p>
+          </div>
+
+          <div class="subscribe-card grain-dark">
+            <span class="corner-pixel corner-pixel--top" aria-hidden="true"></span>
+            <div class="prompt-mockup" aria-label="快速检索与订阅输入框">
+              <div class="prompt-chips">
+                <button type="button" class="prompt-chip" data-quick-query="8797">8797</button>
+                <button type="button" class="prompt-chip" data-quick-query="S-CORE">S-CORE</button>
+                <button type="button" class="prompt-chip" data-quick-query="星火">星火 X2.6</button>
+                <button type="button" class="prompt-chip" data-quick-query="车载卫星通信">车载卫星通信（测试未收录）</button>
+              </div>
+              <div class="prompt-input-wrap">
+                <input id="prompt-search-input" type="text" placeholder="" aria-label="输入关键词检索知识库或提交专题订阅" />
+                <span id="prompt-typewriter" class="prompt-typewriter" aria-hidden="true"></span>
+              </div>
+              <div class="prompt-footer">
+                <span class="prompt-plus" aria-hidden="true">+</span>
+                <span id="prompt-db-status" class="prompt-model">KB Index · 18 docs</span>
+                <button id="prompt-search-submit" class="prompt-submit" type="button" aria-label="检索或订阅">
+                  ↑
+                </button>
+              </div>
+            </div>
+
+            <!-- Live search result or subscription prompt -->
+            <div id="search-outcome" class="search-outcome" hidden></div>
+
+            <!-- Subscription Queue Drawer (localStorage + JSON export) -->
+            <div class="queue-panel">
+              <div class="queue-head">
+                <span>订阅队列 · 专题研究 (<strong id="queue-count">0</strong>)</span>
+                <div class="queue-actions">
+                  <button id="btn-export-queue" class="queue-link-btn" type="button">导出 JSON</button>
+                  <button id="btn-clear-queue" class="queue-link-btn" type="button">清空</button>
+                </div>
+              </div>
+              <ul id="queue-list" class="queue-list"></ul>
+              <div id="queue-empty" class="queue-empty">暂无待研究订阅项。输入未收录课题即可加入队列。</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. DIGITAL COCKPIT BOT INFO (Exact same dark band + #221fc3 pixel trail motion) -->
+      <section id="bot-entry" class="tracks-band" aria-label="Digital Cockpit Insight Bot Info">
+        <div id="pixel-trail-layer" class="pixel-trail-layer" aria-hidden="true"></div>
+        <div class="tracks-inner">
+          <div class="eyebrow eyebrow--center eyebrow--on-dark">
+            <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+            <span>MOVE CURSOR TO EXPLORE · BOT ARCHITECTURE</span>
+          </div>
+
+          <div class="tracks-anchor-square" aria-hidden="true"></div>
+
+          <div class="tracks-wordmark-primary">
+            <a href="#/bot" class="track-giant scroll-reveal-text" data-reveal-text data-reveal-mode="dark">Digital
+              Cockpit</a>
+            <a href="#/bot" class="track-giant scroll-reveal-text" data-reveal-text data-reveal-mode="dark">Bot Info</a>
+          </div>
+          <p class="bot-band-sub">
+            多轨雷达发现 · 多源证据门禁 · 四态终审回环 · 每日自动更新关键数字
+          </p>
+          <a href="#/bot" class="pill pill--light pill--lg">了解 Bot 工作原理与接口规范 →</a>
+        </div>
+      </section>
+    </main>
+
+    <!-- Spacer so scrolling past <main> lifts the curtain over the fixed footer -->
+    <div id="footer-spacer" class="footer-spacer" aria-hidden="true"></div>
+
+    <!-- CURTAIN-REVEAL FIXED BLACK FOOTER -->
+    <footer id="site-footer" class="site-footer">
+      <div class="footer-inner">
+        <div class="footer-grid">
+          <div class="footer-col">
+            <div class="footer-label">关于本知识库</div>
+            <p class="footer-copy">
+              Digital Cockpit Insight Bot 驱动的座舱技术知识库。自动读取 <code>reports/</code> 报告与
+              <code>website/data/daily_metrics.json</code>，保留原始 <code>[Doc-XX]</code> 引用链。
+            </p>
+          </div>
+          <div class="footer-col">
+            <div class="footer-label">快捷导航</div>
+            <ul class="footer-links">
+              <li><a href="#/">概览首页</a></li>
+              <li><a href="#archive" data-scroll="#archive">近期报告与专题索引</a></li>
+              <li><a href="#featured" data-scroll="#featured">重点深析</a></li>
+              <li><a href="#subscribe" data-scroll="#subscribe">快速检索与订阅</a></li>
+              <li><a href="#/bot">Digital Cockpit Insight Bot Info</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <div class="footer-label">覆盖赛道</div>
+            <ul class="footer-links">
+              <li><button type="button" data-track-jump="soc">芯片与舱驾一体</button></li>
+              <li><button type="button" data-track-jump="ai">端侧与大模型</button></li>
+              <li><button type="button" data-track-jump="os">OS 与车用中间件</button></li>
+              <li><button type="button" data-track-jump="health">车载健康专题</button></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <div class="footer-label">档案统计</div>
+            <div class="footer-stats">
+              <div><strong id="footer-total-reports">18</strong> 篇报告</div>
+              <div><strong id="footer-total-dates">3</strong> 个发布批次</div>
+              <div>更新至 <strong id="footer-updated-date">2026-12-15</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer-wordmark" aria-hidden="true">DC INSIGHT</div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =========================================================
+       VIEW 2: /WRITING LITERARY SERIF READER
+       ========================================================= -->
+  <div id="reader-view" class="reader-view" hidden>
+    <div id="reader-progress" class="reader-progress" aria-hidden="true"></div>
+
+    <header class="reader-header">
+      <div class="reader-header-inner">
+        <a href="#/" class="reader-breadcrumb" aria-label="返回知识库首页">
+          <span class="brand-square"></span>
+          <strong>DC INSIGHT</strong>
+          <span class="crumb-sep">/</span>
+          <span>知识库全文</span>
+        </a>
+
+        <div class="reader-actions">
+          <button id="reader-theme-toggle" class="reader-text-btn" type="button">Dark</button>
+          <a href="#/" class="reader-text-btn">← 返回</a>
+        </div>
+      </div>
+    </header>
+
+    <article class="reader-article">
+      <div class="reader-meta-line">
+        <span id="reader-category" class="reader-tag"></span>
+        <span id="reader-date"></span>
+        <span class="meta-sep">·</span>
+        <span id="reader-readtime"></span>
+        <span class="meta-sep">·</span>
+        <span id="reader-sources"></span>
+      </div>
+
+      <h1 id="reader-title" class="reader-title"></h1>
+      <div class="reader-title-rule" aria-hidden="true"></div>
+
+      <div id="reader-content" class="reader-prose"></div>
+
+      <nav class="reader-nav" aria-label="上下篇报告">
+        <button id="reader-prev" class="reader-nav-btn" type="button">
+          <span class="reader-nav-label">← 上一篇</span>
+          <span id="reader-prev-title" class="reader-nav-title"></span>
+        </button>
+        <button id="reader-next" class="reader-nav-btn reader-nav-btn--right" type="button">
+          <span class="reader-nav-label">下一篇 →</span>
+          <span id="reader-next-title" class="reader-nav-title"></span>
+        </button>
+      </nav>
+
+      <div class="reader-footer-note">
+        <strong>DC INSIGHT</strong> — Digital Cockpit Insight Bot 自动归档。源文件：<code id="reader-filepath"></code>
+      </div>
+
+      <section id="reader-feedback" class="reader-feedback" aria-labelledby="reader-feedback-title">
+        <div class="reader-feedback-copy">
+          <div class="reader-feedback-label">FEEDBACK · 读者反馈</div>
+          <h2 id="reader-feedback-title" class="reader-feedback-title">这篇洞察对你有帮助吗？</h2>
+        </div>
+
+        <div class="reader-feedback-actions" role="group" aria-label="文章评价">
+          <button type="button" class="feedback-btn" data-feedback="up" aria-pressed="false">
+            <svg class="feedback-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5.4 7.3 8.1 2.4v3.3h3.3a1 1 0 0 1 1 1.2l-.8 4.4a1 1 0 0 1-1 .8H5.4z" />
+              <path d="M2.6 7.3h2.8v4.8H2.6z" />
+            </svg>
+            <span class="feedback-btn-text">赞</span>
+            <span class="feedback-btn-count" data-feedback-count="up">0</span>
+          </button>
+          <button type="button" class="feedback-btn feedback-btn--down" data-feedback="down" aria-pressed="false">
+            <svg class="feedback-icon feedback-icon--down" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5.4 7.3 8.1 2.4v3.3h3.3a1 1 0 0 1 1 1.2l-.8 4.4a1 1 0 0 1-1 .8H5.4z" />
+              <path d="M2.6 7.3h2.8v4.8H2.6z" />
+            </svg>
+            <span class="feedback-btn-text">踩</span>
+            <span class="feedback-btn-count" data-feedback-count="down">0</span>
+          </button>
+        </div>
+      </section>
+    </article>
+  </div>
+
+  <!-- =========================================================
+       VIEW 3: DIGITAL COCKPIT BOT INFO (#/bot)
+       ========================================================= -->
+  <div id="bot-view" class="bot-view" hidden>
+    <div id="bot-progress" class="bot-progress" aria-hidden="true"></div>
+
+    <header class="bot-header">
+      <div class="bot-header-inner">
+        <a href="#/" class="reader-breadcrumb" aria-label="返回知识库首页">
+          <span class="brand-square"></span>
+          <strong>DC INSIGHT</strong>
+          <span class="crumb-sep">/</span>
+          <span>Bot Info</span>
+        </a>
+
+        <nav class="bot-nav-pills" aria-label="Bot Info 章节导航">
+          <button type="button" class="bot-nav-pill is-active" data-bi-nav="bi-hero">概览蓝图</button>
+          <button type="button" class="bot-nav-pill" data-bi-nav="bi-arch">分层架构</button>
+          <button type="button" class="bot-nav-pill" data-bi-nav="bi-pipeline">流水线沙盘</button>
+          <button type="button" class="bot-nav-pill" data-bi-nav="bi-labs">降级与门禁</button>
+          <button type="button" class="bot-nav-pill" data-bi-nav="bi-runtime">隔离与脚本</button>
+          <button type="button" class="bot-nav-pill" data-bi-nav="bi-interfaces">赛道与接口</button>
+        </nav>
+
+        <div class="bot-header-actions">
+          <button id="bot-header-latest" class="pill pill--solid" type="button">最新日报</button>
+          <a href="#/" class="pill pill--ghost">← 知识库</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- SECTION 1: HERO & TELEMETRY SCHEMATIC -->
+    <section id="bi-hero" class="bi-hero" data-bi-section>
+      <div class="bi-container">
+        <div class="bi-hero-grid">
+          <div>
+            <div class="eyebrow">
+              <span class="bi-pulse-dot"></span>
+              <span>DIGITAL COCKPIT INSIGHT BOT · ARCHITECTURE INFO</span>
+            </div>
+            <h1 class="bi-hero-title hero-blue-wave">
+              Digital Cockpit<br />Insight Bot
+            </h1>
+            <p class="bi-hero-lead">
+              面向智能座舱领域的<strong>自动化技术情报流水线</strong>。以确定性 Python 状态机 + 无状态 Skill 节点 + 磁盘文件总线，将公网动态自动转化为克制、可溯源的
+              <code>[Doc-XX]</code> 工程洞察报告。
+            </p>
+
+            <div class="bi-hero-kpis" aria-label="系统核心规模指标">
+              <div class="bi-kpi-card">
+                <div class="bi-kpi-val" data-kpi-target="7" data-kpi-suffix="Nodes">7<em>Nodes</em></div>
+                <div class="bi-kpi-lbl">专职 Skill 节点</div>
+                <div class="bi-kpi-sub">无历史独立会话</div>
+              </div>
+              <div class="bi-kpi-card">
+                <div class="bi-kpi-val" data-kpi-target="11" data-kpi-suffix="Scripts">11<em>Scripts</em></div>
+                <div class="bi-kpi-lbl">零 Token 脚本</div>
+                <div class="bi-kpi-sub">去重/门禁/Lint</div>
+              </div>
+              <div class="bi-kpi-card">
+                <div class="bi-kpi-val">L0<em style="margin:0 2px;">→</em>L5</div>
+                <div class="bi-kpi-lbl">分级降级采集</div>
+                <div class="bi-kpi-sub">绝不绕过反爬红线</div>
+              </div>
+              <div class="bi-kpi-card">
+                <div class="bi-kpi-val">双模<em>Local</em></div>
+                <div class="bi-kpi-lbl">本地大模型适配</div>
+                <div class="bi-kpi-sub">云端宿主 / 私有部署</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bi-schematic-card grain-dark">
+            <span class="corner-pixel corner-pixel--top" aria-hidden="true"></span>
+            <div class="bi-schematic-head">
+              <span class="bi-schematic-title">
+                <span class="bi-pulse-dot bi-pulse-dot--emerald"></span>
+                LIVE SYSTEM TOPOLOGY · 点击模块跳转剖析
+              </span>
+              <span class="bi-mono-tag bi-mono-tag--dark">PHASE 1–5</span>
+            </div>
+
+            <svg class="bi-schematic-svg" viewBox="0 0 560 340" role="img"
+              aria-label="Digital Cockpit Insight Bot 系统拓扑示意图">
+              <defs>
+                <marker id="bi-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6"
+                  orient="auto-start-reverse">
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="#6c69ff" />
+                </marker>
+                <marker id="bi-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6"
+                  orient="auto-start-reverse">
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="#22c55e" />
+                </marker>
+              </defs>
+
+              <!-- Grid subtle lines -->
+              <rect x="0" y="0" width="560" height="340" fill="#090a0e" rx="4" />
+              <path d="M0 85 H560 M0 170 H560 M0 255 H560 M186 0 V340 M373 0 V340" stroke="rgba(255,255,255,0.04)"
+                stroke-width="1" />
+
+              <!-- Signal Paths -->
+              <path d="M280 62 V86" stroke="#6c69ff" stroke-width="1.8" class="bi-svg-flow"
+                marker-end="url(#bi-arrow)" />
+              <path d="M210 136 L145 168" stroke="#6c69ff" stroke-width="1.8" class="bi-svg-flow"
+                marker-end="url(#bi-arrow)" />
+              <path d="M350 136 L415 168" stroke="#22c55e" stroke-width="1.8" class="bi-svg-flow"
+                marker-end="url(#bi-arrow-green)" />
+              <path d="M250 198 H310" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" stroke-dasharray="3 3" />
+              <path d="M145 228 V258" stroke="#6c69ff" stroke-width="1.8" class="bi-svg-flow-slow"
+                marker-end="url(#bi-arrow)" />
+              <path d="M415 228 V258" stroke="#22c55e" stroke-width="1.8" class="bi-svg-flow"
+                marker-end="url(#bi-arrow-green)" />
+              <path d="M252 290 H306" stroke="#22c55e" stroke-width="1.8" class="bi-svg-flow"
+                marker-end="url(#bi-arrow-green)" />
+
+              <!-- Node 1: Presentation -->
+              <g class="bi-svg-node" data-svg-layer="presentation">
+                <rect x="80" y="14" width="400" height="48" rx="4" fill="#12131c" stroke="rgba(255,255,255,0.22)" />
+                <text x="98" y="34" fill="#a9a7ff" font-family="JetBrains Mono, monospace" font-size="10"
+                  font-weight="600">01 PRESENTATION</text>
+                <text x="98" y="51" fill="#ffffff" font-family="Inter, sans-serif" font-size="13" font-weight="700">DC
+                  INSIGHT 静态门户 · JSON 实时 / .js 离线镜像</text>
+                <rect x="406" y="25" width="58" height="22" rx="11" fill="rgba(34,31,195,0.45)" stroke="#6c69ff" />
+                <text x="435" y="39" fill="#ffffff" font-family="JetBrains Mono, monospace" font-size="9.5"
+                  text-anchor="middle">WEB UI</text>
+              </g>
+
+              <!-- Node 2: Orchestration -->
+              <g class="bi-svg-node" data-svg-layer="orchestration">
+                <rect x="65" y="88" width="430" height="50" rx="4" fill="#161530" stroke="#6c69ff" stroke-width="1.5" />
+                <text x="83" y="108" fill="#a9a7ff" font-family="JetBrains Mono, monospace" font-size="10"
+                  font-weight="600">02 ORCHESTRATION · DETERMINISTIC STATE MACHINE</text>
+                <text x="83" y="126" fill="#ffffff" font-family="Inter, sans-serif" font-size="13"
+                  font-weight="700">tech_insight_pipeline.py（Phase 1–5 · 9 类 Schema 契约）</text>
+              </g>
+
+              <!-- Node 3: 7 Skills -->
+              <g class="bi-svg-node" data-svg-layer="skills">
+                <rect x="34" y="170" width="222" height="58" rx="4" fill="#12131c" stroke="rgba(108,105,255,0.55)" />
+                <text x="50" y="190" fill="#a9a7ff" font-family="JetBrains Mono, monospace" font-size="10"
+                  font-weight="600">03 STATELESS LLM</text>
+                <text x="50" y="208" fill="#ffffff" font-family="Inter, sans-serif" font-size="13" font-weight="700">7
+                  专职 Skill 节点</text>
+                <text x="50" y="222" fill="rgba(255,255,255,0.58)" font-family="JetBrains Mono, monospace"
+                  font-size="9.5">0 历史会话 · ≤200字 JSON 回执</text>
+              </g>
+
+              <!-- Node 4: 11 Scripts -->
+              <g class="bi-svg-node" data-svg-layer="scripts">
+                <rect x="304" y="170" width="222" height="58" rx="4" fill="#0f1814" stroke="rgba(34,197,94,0.5)" />
+                <text x="320" y="190" fill="#4ade80" font-family="JetBrains Mono, monospace" font-size="10"
+                  font-weight="600">04 ZERO-TOKEN</text>
+                <text x="320" y="208" fill="#ffffff" font-family="Inter, sans-serif" font-size="13" font-weight="700">11
+                  个确定性脚本</text>
+                <text x="320" y="222" fill="rgba(255,255,255,0.58)" font-family="JetBrains Mono, monospace"
+                  font-size="9.5">去重 / 编号 / 门禁 / Lint / 构建</text>
+              </g>
+
+              <!-- Node 5: Acquisition -->
+              <g class="bi-svg-node" data-svg-layer="acquisition">
+                <rect x="34" y="260" width="218" height="60" rx="4" fill="#12131c" stroke="rgba(255,255,255,0.2)" />
+                <text x="50" y="280" fill="#f99c00" font-family="JetBrains Mono, monospace" font-size="10"
+                  font-weight="600">05 ACQUISITION L0–L5</text>
+                <text x="50" y="298" fill="#ffffff" font-family="Inter, sans-serif" font-size="13"
+                  font-weight="700">分级降级采集引擎</text>
+                <text x="50" y="312" fill="rgba(255,255,255,0.58)" font-family="JetBrains Mono, monospace"
+                  font-size="9.5">websearch + defuddle + Browser</text>
+              </g>
+
+              <!-- Node 6: File Bus -->
+              <g class="bi-svg-node" data-svg-layer="databus">
+                <rect x="308" y="260" width="218" height="60" rx="4" fill="#12131c" stroke="rgba(255,255,255,0.2)" />
+                <text x="324" y="280" fill="#3279fc" font-family="JetBrains Mono, monospace" font-size="10"
+                  font-weight="600">06 DISK FILE BUS</text>
+                <text x="324" y="298" fill="#ffffff" font-family="Inter, sans-serif" font-size="13"
+                  font-weight="700">无库磁盘文件总线</text>
+                <text x="324" y="312" fill="rgba(255,255,255,0.58)" font-family="JetBrains Mono, monospace"
+                  font-size="9.5">Doc-XX_*.md / _report.md / json</text>
+              </g>
+            </svg>
+
+            <div class="bi-schematic-foot">
+              <span>提示：点击上方任意拓扑节点，直达交互架构流程图剖析</span>
+              <span>云端 Agent 宿主 / 本地部署大模型 双模零改动适配</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Before / After Visual Comparison Strip -->
+        <div class="bi-compare-strip bi-reveal">
+          <div class="bi-compare-box">
+            <div class="bi-compare-title">
+              <span>BEFORE · 早期人工月报模式</span>
+              <span>4 类结构性痛点</span>
+            </div>
+            <div class="bi-compare-chips">
+              <div class="bi-compare-chip"><strong>单点视野盲区</strong><span>依赖个人渠道，难覆盖芯片/OS/AI</span></div>
+              <div class="bi-compare-chip"><strong>2–3 周时效滞后</strong><span>错过 24–72h 研发黄金参考窗口</span></div>
+              <div class="bi-compare-chip"><strong>低价值手工搬运</strong><span>精力耗在翻找、去重与粘贴核对</span></div>
+              <div class="bi-compare-chip"><strong>知识资产沉睡</strong><span>历史资料分散，缺少跨期检索回溯</span></div>
+            </div>
+          </div>
+
+          <div class="bi-compare-arrow" aria-hidden="true">→</div>
+
+          <div class="bi-compare-box bi-compare-box--after">
+            <div class="bi-compare-title">
+              <span>AFTER · DC INSIGHT BOT 自动化闭环</span>
+              <span>确定性工程交付</span>
+            </div>
+            <div class="bi-compare-chips">
+              <div class="bi-compare-chip"><strong>多轨雷达日巡检</strong><span>4 启用轨 + 2 按需轨，真实日期核验</span></div>
+              <div class="bi-compare-chip"><strong>1 事件 = 1 独立报告</strong><span>保留 <code>[Doc-XX]</code> 上标与信息边界</span>
+              </div>
+              <div class="bi-compare-chip"><strong>零 Token 机械兜底</strong><span>去重、门禁、Lint 全部脚本直跑</span></div>
+              <div class="bi-compare-chip"><strong>双向门户知识库</strong><span>实时检索 + 未收录课题一键订阅队列</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: INTERACTIVE ARCHITECTURE FLOWCHART & LAYERED BLUEPRINT -->
+    <section id="bi-arch" class="bi-section" data-bi-section>
+      <div class="bi-container">
+        <div class="bi-section-head">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+              <span>01 · INTERACTIVE ARCHITECTURE FLOWCHART</span>
+            </div>
+            <h2 class="bi-h2">系统交互架构流程图</h2>
+            <p class="bi-sub">点击任意 Agent / 门禁 / 队列节点或切换下方场景路径，交互式追踪「母 Agent 编排 → 磁盘队列 → 多轨采集 → 双门禁闭环 → 汇总发布」全链路。</p>
+          </div>
+
+          <div class="bi-filter-bar" role="tablist" aria-label="架构视图切换">
+            <button type="button" class="bi-filter-btn is-active" data-arch-view="flowchart">交互架构流程图</button>
+            <button type="button" class="bi-filter-btn" data-arch-view="layers">六层分层视图</button>
+          </div>
+        </div>
+
+        <!-- VIEW A: INTERACTIVE FLOWCHART (Default) -->
+        <div id="bi-arch-flowchart-panel" class="bi-reveal">
+          <div class="bi-arch-toolbar">
+            <div class="bi-filter-bar" role="group" aria-label="流程场景路径筛选">
+              <button type="button" class="bi-filter-btn is-active" data-fc-scenario="all">全景视图</button>
+              <button type="button" class="bi-filter-btn" data-fc-scenario="happy">标准主链路</button>
+              <button type="button" class="bi-filter-btn" data-fc-scenario="skip">本地命中跳过</button>
+              <button type="button" class="bi-filter-btn" data-fc-scenario="pre_gate">写前补采 &amp; 拦截</button>
+              <button type="button" class="bi-filter-btn" data-fc-scenario="verify_loop">终审自进化回环</button>
+              <button type="button" class="bi-filter-btn" data-fc-scenario="single">单主题直通</button>
+            </div>
+            <div class="bi-filter-bar">
+              <button id="bi-fc-trace" type="button" class="bi-filter-btn">▶ 动态追踪路径</button>
+              <button id="bi-fc-reset" type="button" class="bi-filter-btn">重置</button>
+            </div>
+          </div>
+
+          <div class="bi-fc-shell">
+            <div class="bi-fc-stage grain-dark">
+              <span class="corner-pixel corner-pixel--top" aria-hidden="true"></span>
+              <div class="bi-fc-bar">
+                <span class="bi-schematic-title">
+                  <span class="bi-pulse-dot bi-pulse-dot--emerald"></span>
+                  WORKFLOW TOPOLOGY · 点击节点查看契约与下游跳转
+                </span>
+                <span id="bi-fc-scenario-desc" style="font-size:12px;color:rgba(255,255,255,0.72);"></span>
+              </div>
+
+              <div class="bi-fc-scroll">
+                <svg id="bi-fc-svg" class="bi-fc-svg" viewBox="0 0 1080 626" role="img"
+                  aria-label="Digital Cockpit Insight Bot 交互架构流程图">
+                  <defs>
+                    <marker id="fc-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6"
+                      orient="auto-start-reverse">
+                      <path d="M 0 1 L 8 5 L 0 9 z" fill="rgba(255,255,255,0.48)" />
+                    </marker>
+                    <marker id="fc-arr-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6"
+                      orient="auto-start-reverse">
+                      <path d="M 0 1 L 8 5 L 0 9 z" fill="#7b78ff" />
+                    </marker>
+                  </defs>
+
+                  <rect x="0" y="0" width="1080" height="626" fill="#08090d" rx="4" />
+
+                  <!-- Offline Writer Zone Enclosure -->
+                  <rect x="766" y="248" width="242" height="106" rx="6" fill="rgba(34,197,94,0.04)"
+                    stroke="rgba(74,222,128,0.34)" stroke-dasharray="5 4" />
+                  <text x="778" y="264" fill="#4ade80" font-family="JetBrains Mono, monospace" font-size="9.5"
+                    font-weight="600">OFFLINE ZONE · 严格禁止联网</text>
+
+                  <!-- ================= EDGES ================= -->
+                  <path id="e-user-master" class="bi-fc-edge" d="M168 56 H226" marker-end="url(#fc-arr)" />
+                  <path id="e-master-planner" class="bi-fc-edge bi-fc-edge--dashed" d="M422 56 H478"
+                    marker-end="url(#fc-arr)" />
+                  <path id="e-master-retriever" class="bi-fc-edge bi-fc-edge--dashed" d="M324 88 V139"
+                    marker-end="url(#fc-arr)" />
+                  <path id="e-planner-queue" class="bi-fc-edge" d="M576 88 V136" marker-end="url(#fc-arr)" />
+                  <path id="e-queue-retriever" class="bi-fc-edge" d="M478 158 H422" marker-end="url(#fc-arr)" />
+                  <path id="e-retriever-skip" class="bi-fc-edge" d="M422 186 H478" marker-end="url(#fc-arr)" />
+                  <path id="e-retriever-researcher" class="bi-fc-edge" d="M324 203 V272" marker-end="url(#fc-arr)" />
+                  <path id="e-researcher-gate1" class="bi-fc-edge" d="M430 305 H478" marker-end="url(#fc-arr)" />
+                  <path id="e-gate1-deep" class="bi-fc-edge" d="M544 340 V408" marker-end="url(#fc-arr)" />
+                  <path id="e-deep-gate1" class="bi-fc-edge" d="M608 408 V340" marker-end="url(#fc-arr)" />
+                  <path id="e-gate1-reject" class="bi-fc-edge" d="M576 270 V206" marker-end="url(#fc-arr)" />
+                  <path id="e-gate1-writer" class="bi-fc-edge" d="M674 294 H784" marker-end="url(#fc-arr)" />
+                  <path id="e-writer-polish" class="bi-fc-edge" d="M887 338 V408" marker-end="url(#fc-arr)" />
+                  <path id="e-polish-verifier" class="bi-fc-edge" d="M887 472 V534" marker-end="url(#fc-arr)" />
+                  <path id="e-verifier-rewrite" class="bi-fc-edge" d="M990 558 H1032 V305 H990"
+                    marker-end="url(#fc-arr)" />
+                  <path id="e-verifier-hook" class="bi-fc-edge" d="M784 569 H674" marker-end="url(#fc-arr)" />
+                  <path id="e-hook-writer" class="bi-fc-edge" d="M674 550 H728 V322 H784" marker-end="url(#fc-arr)" />
+                  <path id="e-verifier-queue" class="bi-fc-edge" d="M990 584 H1064 V12 H698 V152 H674"
+                    marker-end="url(#fc-arr)" />
+                  <path id="e-queue-summary" class="bi-fc-edge" d="M674 184 H724" marker-end="url(#fc-arr)" />
+                  <path id="e-summary-publisher" class="bi-fc-edge" d="M878 175 H904" marker-end="url(#fc-arr)" />
+                  <path id="e-publisher-out" class="bi-fc-edge" d="M977 144 V82" marker-end="url(#fc-arr)" />
+
+                  <!-- ================= EDGE LABELS ================= -->
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-master-planner">
+                    <rect x="434" y="34" width="32" height="16" rx="3" fill="#181924" />
+                    <text x="450" y="45" fill="#d4d4e8" font-size="9.5" text-anchor="middle">派发</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-master-retriever">
+                    <rect x="291" y="104" width="66" height="16" rx="3" fill="#181924" />
+                    <text x="324" y="115" fill="#a9a7ff" font-size="9.5" text-anchor="middle">单主题直通</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-planner-queue">
+                    <rect x="539" y="104" width="74" height="16" rx="3" fill="#181924" />
+                    <text x="576" y="115" fill="#d4d4e8" font-size="9.5" text-anchor="middle">规划单 JSON</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-queue-retriever">
+                    <rect x="424" y="138" width="52" height="15" rx="3" fill="#181924" />
+                    <text x="450" y="149" fill="#d4d4e8" font-size="9" text-anchor="middle">逐条领取</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-retriever-skip">
+                    <rect x="425" y="191" width="50" height="15" rx="3" fill="#181924" />
+                    <text x="450" y="202" fill="#fbbf24" font-size="9" text-anchor="middle">无更新跳过</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-retriever-researcher">
+                    <rect x="285" y="229" width="78" height="16" rx="3" fill="#181924" />
+                    <text x="324" y="240" fill="#d4d4e8" font-size="9.5" text-anchor="middle">新事件 / 有更新</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-researcher-gate1">
+                    <rect x="427" y="283" width="54" height="15" rx="3" fill="#181924" />
+                    <text x="454" y="294" fill="#d4d4e8" font-size="9" text-anchor="middle">.md 落盘</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-gate1-reject">
+                    <rect x="537" y="229" width="78" height="16" rx="3" fill="#181924" />
+                    <text x="576" y="240" fill="#f87171" font-size="9.5" text-anchor="middle">0 文献拦截</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-gate1-deep">
+                    <rect x="498" y="366" width="56" height="16" rx="3" fill="#181924" />
+                    <text x="526" y="377" fill="#fbbf24" font-size="9.5" text-anchor="middle">深度不足</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-deep-gate1">
+                    <rect x="598" y="366" width="66" height="16" rx="3" fill="#181924" />
+                    <text x="631" y="377" fill="#d4d4e8" font-size="9.5" text-anchor="middle">追加 Doc-XX</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-gate1-writer">
+                    <rect x="684" y="272" width="74" height="16" rx="3" fill="#181924" />
+                    <text x="721" y="283" fill="#4ade80" font-size="9.5" text-anchor="middle">放行 + brief</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-writer-polish">
+                    <rect x="845" y="366" width="84" height="16" rx="3" fill="#181924" />
+                    <text x="887" y="377" fill="#d4d4e8" font-size="9.5" text-anchor="middle">初稿 _report.md</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-polish-verifier">
+                    <rect x="860" y="494" width="54" height="16" rx="3" fill="#181924" />
+                    <text x="887" y="505" fill="#d4d4e8" font-size="9.5" text-anchor="middle">送交终审</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-verifier-rewrite">
+                    <rect x="992" y="424" width="72" height="16" rx="3" fill="#181924" />
+                    <text x="1028" y="435" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="8.5"
+                      text-anchor="middle">REWRITE</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-verifier-hook">
+                    <rect x="684" y="574" width="90" height="16" rx="3" fill="#181924" />
+                    <text x="729" y="585" fill="#f87171" font-family="JetBrains Mono, monospace" font-size="8.5"
+                      text-anchor="middle">NEED_RESEARCH</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-hook-writer">
+                    <rect x="692" y="424" width="72" height="16" rx="3" fill="#181924" />
+                    <text x="728" y="435" fill="#d4d4e8" font-size="9.5" text-anchor="middle">新增 Doc-XX</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-verifier-queue">
+                    <rect x="752" y="4" width="128" height="16" rx="3" fill="#181924" />
+                    <text x="816" y="15" fill="#4ade80" font-family="JetBrains Mono, monospace" font-size="8.5"
+                      text-anchor="middle">PASS / PASS_WITH_GAPS</text>
+                  </g>
+                  <g class="bi-fc-edge-lbl" data-for-edge="e-queue-summary">
+                    <rect x="676" y="191" width="46" height="15" rx="3" fill="#181924" />
+                    <text x="699" y="202" fill="#4ade80" font-size="9" text-anchor="middle">全部完成</text>
+                  </g>
+
+                  <!-- ================= NODES ================= -->
+                  <!-- 1. User -->
+                  <g class="bi-fc-node" data-fc-node="fc-user">
+                    <rect class="bi-fc-node-box" x="28" y="30" width="140" height="52" rx="26" fill="#141622"
+                      stroke="rgba(255,255,255,0.34)" stroke-width="1.5" />
+                    <text x="98" y="52" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">用户请求</text>
+                    <text x="98" y="69" fill="#a9a7ff" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      text-anchor="middle">【调研BOT】入口</text>
+                  </g>
+
+                  <!-- 2. Master -->
+                  <g class="bi-fc-node" data-fc-node="fc-master">
+                    <rect class="bi-fc-node-box" x="226" y="24" width="196" height="64" rx="5" fill="#181736"
+                      stroke="#6c69ff" stroke-width="1.6" />
+                    <text x="324" y="45" fill="#a9a7ff" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      font-weight="600" text-anchor="middle">ORCHESTRATOR</text>
+                    <text x="324" y="63" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">母 Agent ·
+                      总控编排器</text>
+                    <text x="324" y="79" fill="rgba(255,255,255,0.62)" font-size="10"
+                      text-anchor="middle">仅控队列进度与文件路径</text>
+                  </g>
+
+                  <!-- 3. Planner + MCP badge -->
+                  <g class="bi-fc-node" data-fc-node="fc-planner">
+                    <rect class="bi-fc-node-box" x="478" y="24" width="196" height="64" rx="5" fill="#12131c"
+                      stroke="rgba(255,255,255,0.28)" stroke-width="1.5" />
+                    <text x="576" y="45" fill="#a9a7ff" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      font-weight="600" text-anchor="middle">PHASE 1 · TRACKS×N</text>
+                    <text x="576" y="63" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">子Agent:
+                      Planner</text>
+                    <text x="576" y="79" fill="rgba(255,255,255,0.62)" font-size="10" text-anchor="middle">并发模糊扫网 ·
+                      分级</text>
+                    <rect x="576" y="5" width="98" height="17" rx="3" fill="#1f1d45" stroke="#6c69ff"
+                      stroke-width="1" />
+                    <text x="625" y="16" fill="#c7c5ff" font-family="JetBrains Mono, monospace" font-size="8.5"
+                      text-anchor="middle">MCP WebSearch</text>
+                  </g>
+
+                  <!-- 4. Disk Queue -->
+                  <g class="bi-fc-node" data-fc-node="fc-queue">
+                    <rect class="bi-fc-node-box" x="478" y="136" width="196" height="70" rx="10" fill="#111828"
+                      stroke="#3279fc" stroke-width="1.6" />
+                    <ellipse cx="576" cy="144" rx="88" ry="6" fill="rgba(50,121,252,0.16)"
+                      stroke="rgba(50,121,252,0.45)" stroke-width="1" />
+                    <text x="576" y="166" fill="#7cb2ff" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      font-weight="600" text-anchor="middle">FILE BUS · batch_queue</text>
+                    <text x="576" y="184" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">磁盘队列 ·
+                      状态总线</text>
+                    <text x="576" y="199" fill="rgba(255,255,255,0.6)" font-size="9.5" text-anchor="middle">Pending 观察池
+                      · 完备校验</text>
+                  </g>
+
+                  <!-- 5. Retriever -->
+                  <g class="bi-fc-node" data-fc-node="fc-retriever">
+                    <rect class="bi-fc-node-box" x="226" y="139" width="196" height="64" rx="5" fill="#12131c"
+                      stroke="rgba(255,255,255,0.28)" stroke-width="1.5" />
+                    <text x="324" y="159" fill="#4ade80" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      font-weight="600" text-anchor="middle">PHASE 2a · DEDUP</text>
+                    <text x="324" y="177" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">子Agent:
+                      Retriever</text>
+                    <text x="324" y="193" fill="rgba(255,255,255,0.62)" font-size="10" text-anchor="middle">本地去重 +
+                      更新探针</text>
+                  </g>
+
+                  <!-- 6. Researcher + MCP badge -->
+                  <g class="bi-fc-node" data-fc-node="fc-researcher">
+                    <rect class="bi-fc-node-box" x="226" y="272" width="204" height="66" rx="5" fill="#12131c"
+                      stroke="rgba(255,255,255,0.28)" stroke-width="1.5" />
+                    <text x="328" y="292" fill="#f99c00" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      font-weight="600" text-anchor="middle">PHASE 2b · L0–L5</text>
+                    <text x="328" y="310" fill="#ffffff" font-size="12.5" font-weight="700"
+                      text-anchor="middle">子Agent群: Researcher×1~3</text>
+                    <text x="328" y="327" fill="rgba(255,255,255,0.62)" font-size="10" text-anchor="middle">P2=1轨 /
+                      P1=2轨 / P0=3轨</text>
+                    <rect x="277" y="344" width="102" height="17" rx="3" fill="#1f1d45" stroke="#6c69ff"
+                      stroke-width="1" />
+                    <text x="328" y="355.5" fill="#c7c5ff" font-family="JetBrains Mono, monospace" font-size="8.5"
+                      text-anchor="middle">MCP WebSearch</text>
+                  </g>
+
+                  <!-- 7. Pre-Writer Gate -->
+                  <g class="bi-fc-node" data-fc-node="fc-gate1">
+                    <polygon class="bi-fc-node-box" points="494,270 658,270 674,305 658,340 494,340 478,305"
+                      fill="#1c192b" stroke="#6c69ff" stroke-width="1.6" />
+                    <text x="576" y="291" fill="#a9a7ff" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      font-weight="600" text-anchor="middle">GATE 1 · PHASE 2c</text>
+                    <text x="576" y="309" fill="#ffffff" font-size="13" font-weight="700"
+                      text-anchor="middle">Pre-Writer Gate</text>
+                    <text x="576" y="325" fill="rgba(255,255,255,0.65)" font-size="10"
+                      text-anchor="middle">检阅文献质量与四态路由</text>
+                  </g>
+
+                  <!-- 8. Deep-Researcher + MCP badge -->
+                  <g class="bi-fc-node" data-fc-node="fc-deep">
+                    <rect class="bi-fc-node-box" x="478" y="408" width="196" height="64" rx="5" fill="#12131c"
+                      stroke="rgba(255,255,255,0.28)" stroke-width="1.5" />
+                    <text x="576" y="429" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      font-weight="600" text-anchor="middle">DEEP RESEARCH</text>
+                    <text x="576" y="447" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">子Agent:
+                      Deep-Researcher</text>
+                    <text x="576" y="463" fill="rgba(255,255,255,0.62)" font-size="10"
+                      text-anchor="middle">缺口视角定向补采</text>
+                    <line x1="450" y1="440" x2="478" y2="440" stroke="rgba(108,105,255,0.55)" stroke-dasharray="3 3" />
+                    <rect x="348" y="431" width="102" height="18" rx="3" fill="#1f1d45" stroke="#6c69ff"
+                      stroke-width="1" />
+                    <text x="399" y="443" fill="#c7c5ff" font-family="JetBrains Mono, monospace" font-size="8.5"
+                      text-anchor="middle">MCP WebSearch</text>
+                  </g>
+
+                  <!-- 9. Writer (Offline) -->
+                  <g class="bi-fc-node" data-fc-node="fc-writer">
+                    <rect class="bi-fc-node-box" x="784" y="274" width="206" height="64" rx="5" fill="#101815"
+                      stroke="rgba(74,222,128,0.6)" stroke-width="1.5" />
+                    <text x="887" y="295" fill="#4ade80" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      font-weight="600" text-anchor="middle">PHASE 3 · OFFLINE</text>
+                    <text x="887" y="313" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">子Agent:
+                      Writer</text>
+                    <text x="887" y="329" fill="rgba(255,255,255,0.62)" font-size="10" text-anchor="middle">单事件成稿 ·
+                      [Doc-XX] 溯源</text>
+                  </g>
+
+                  <!-- 10. Polish -->
+                  <g class="bi-fc-node" data-fc-node="fc-polish">
+                    <rect class="bi-fc-node-box" x="784" y="408" width="206" height="64" rx="5" fill="#12131c"
+                      stroke="rgba(255,255,255,0.28)" stroke-width="1.5" />
+                    <text x="887" y="429" fill="#a9a7ff" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      font-weight="600" text-anchor="middle">PHASE 3b · POLISH</text>
+                    <text x="887" y="447" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">子Agent:
+                      Polish</text>
+                    <text x="887" y="463" fill="rgba(255,255,255,0.62)" font-size="10" text-anchor="middle">humanizer-zh
+                      规范润色</text>
+                  </g>
+
+                  <!-- 11. Verifier -->
+                  <g class="bi-fc-node" data-fc-node="fc-verifier">
+                    <polygon class="bi-fc-node-box" points="800,534 974,534 990,569 974,604 800,604 784,569"
+                      fill="#1c192b" stroke="#6c69ff" stroke-width="1.6" />
+                    <text x="887" y="555" fill="#a9a7ff" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      font-weight="600" text-anchor="middle">GATE 2 · PHASE 4</text>
+                    <text x="887" y="573" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">子Agent:
+                      Verifier</text>
+                    <text x="887" y="589" fill="rgba(255,255,255,0.65)" font-size="10" text-anchor="middle">verify_lint
+                      + 写后终审路由</text>
+                  </g>
+
+                  <!-- 12. Hook-Researcher + MCP badge -->
+                  <g class="bi-fc-node" data-fc-node="fc-hook">
+                    <rect class="bi-fc-node-box" x="478" y="537" width="196" height="64" rx="5" fill="#12131c"
+                      stroke="rgba(255,255,255,0.28)" stroke-width="1.5" />
+                    <text x="576" y="558" fill="#f87171" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      font-weight="600" text-anchor="middle">HOOK RESEARCH</text>
+                    <text x="576" y="576" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">子Agent:
+                      Hook-Researcher</text>
+                    <text x="576" y="592" fill="rgba(255,255,255,0.62)" font-size="10"
+                      text-anchor="middle">按文内缺口关键词定向追搜</text>
+                    <line x1="450" y1="569" x2="478" y2="569" stroke="rgba(108,105,255,0.55)" stroke-dasharray="3 3" />
+                    <rect x="348" y="560" width="102" height="18" rx="3" fill="#1f1d45" stroke="#6c69ff"
+                      stroke-width="1" />
+                    <text x="399" y="572" fill="#c7c5ff" font-family="JetBrains Mono, monospace" font-size="8.5"
+                      text-anchor="middle">MCP WebSearch</text>
+                  </g>
+
+                  <!-- 13. Summary-Writer -->
+                  <g class="bi-fc-node" data-fc-node="fc-summary">
+                    <rect class="bi-fc-node-box" x="724" y="144" width="154" height="62" rx="5" fill="#12131c"
+                      stroke="rgba(255,255,255,0.28)" stroke-width="1.5" />
+                    <text x="801" y="164" fill="#a9a7ff" font-family="JetBrains Mono, monospace" font-size="9"
+                      font-weight="600" text-anchor="middle">OPTIONAL SUMMARY</text>
+                    <text x="801" y="181" fill="#ffffff" font-size="12" font-weight="700"
+                      text-anchor="middle">Summary-Writer</text>
+                    <text x="801" y="196" fill="rgba(255,255,255,0.6)" font-size="9.5" text-anchor="middle">日报 / 周报 /
+                      月报汇总</text>
+                  </g>
+
+                  <!-- 14. Website-Publisher -->
+                  <g class="bi-fc-node" data-fc-node="fc-publisher">
+                    <rect class="bi-fc-node-box" x="904" y="144" width="146" height="62" rx="5" fill="#12131c"
+                      stroke="rgba(255,255,255,0.28)" stroke-width="1.5" />
+                    <text x="977" y="164" fill="#4ade80" font-family="JetBrains Mono, monospace" font-size="9"
+                      font-weight="600" text-anchor="middle">PHASE 5 · BUILD</text>
+                    <text x="977" y="181" fill="#ffffff" font-size="12" font-weight="700"
+                      text-anchor="middle">Website-Publisher</text>
+                    <text x="977" y="196" fill="rgba(255,255,255,0.6)" font-size="9.5"
+                      text-anchor="middle">数据发布与全量校验</text>
+                  </g>
+
+                  <!-- 15. Final Output -->
+                  <g class="bi-fc-node" data-fc-node="fc-out">
+                    <rect class="bi-fc-node-box" x="904" y="30" width="146" height="52" rx="26" fill="#0f2117"
+                      stroke="#22c55e" stroke-width="1.6" />
+                    <text x="977" y="52" fill="#ffffff" font-size="13" font-weight="700"
+                      text-anchor="middle">最终交付</text>
+                    <text x="977" y="69" fill="#4ade80" font-family="JetBrains Mono, monospace" font-size="9.5"
+                      text-anchor="middle">报告 + 门户实时上线</text>
+                  </g>
+                </svg>
+              </div>
+
+              <div class="bi-fc-legend">
+                <div class="bi-fc-legend-items">
+                  <span><i style="background:#6c69ff;"></i>总控 / 双门禁</span>
+                  <span><i style="background:#3279fc;"></i>磁盘队列总线</span>
+                  <span><i style="background:#22c55e;"></i>严格离线写作 / 交付</span>
+                  <span><i style="background:#f99c00;"></i>公网采集 / 回环修订</span>
+                </div>
+                <span>点击任意节点或下方分支跳转，交互式浏览全部路径</span>
+              </div>
+            </div>
+
+            <aside id="bi-fc-inspector" class="bi-arch-inspector grain-dark" aria-live="polite"></aside>
+          </div>
+        </div>
+
+        <!-- VIEW B: 6-LAYER VIEW (Secondary Tab) -->
+        <div id="bi-arch-layers-panel" hidden>
+          <div class="bi-arch-toolbar">
+            <div class="bi-filter-bar" role="tablist" aria-label="架构层级视角筛选">
+              <button type="button" class="bi-filter-btn is-active" data-layer-filter="all">全部 6 层</button>
+              <button type="button" class="bi-filter-btn" data-layer-filter="zero">零 Token 确定性层</button>
+              <button type="button" class="bi-filter-btn" data-layer-filter="llm">LLM 认知层</button>
+              <button type="button" class="bi-filter-btn" data-layer-filter="bus">总线与编排层</button>
+            </div>
+          </div>
+
+          <div class="bi-arch-grid">
+            <div id="bi-layer-stack" class="bi-layer-stack"></div>
+            <aside id="bi-arch-inspector" class="bi-arch-inspector grain-dark" aria-live="polite"></aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: INTERACTIVE 8-STAGE PIPELINE SIMULATOR -->
+    <section id="bi-pipeline" class="bi-section bi-section--dark" data-bi-section>
+      <span class="corner-pixel corner-pixel--top" aria-hidden="true"></span>
+      <div class="bi-container">
+        <div class="bi-section-head">
+          <div>
+            <div class="eyebrow eyebrow--on-dark">
+              <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+              <span>02 · INTERACTIVE PIPELINE SIMULATOR</span>
+            </div>
+            <h2 class="bi-h2">全自动闭环流水线沙盘</h2>
+            <p class="bi-sub">切换 P0 / P1 / P2 事件优先级，点击「自动演示」或单步节点，实时观察采集视角、门禁阈值、LLM 与零 Token 占比及文件总线日志。</p>
+          </div>
+          <span id="bi-pipe-case-badge" class="bi-mono-tag bi-mono-tag--cobalt">P0 重大发布</span>
+        </div>
+
+        <div class="bi-pipeline-controls">
+          <div class="bi-prio-group" role="group" aria-label="事件优先级切换">
+            <button type="button" class="bi-dark-pill is-active" data-prio="P0">P0 重大发布（车联天下 8797）</button>
+            <button type="button" class="bi-dark-pill" data-prio="P1">P1 重点跟踪（星火 X2.6-4B）</button>
+            <button type="button" class="bi-dark-pill" data-prio="P2">P2 轻量速报（仰望 U7 OTA）</button>
+          </div>
+
+          <div class="bi-play-group">
+            <button id="bi-pipe-play" type="button" class="bi-dark-pill bi-dark-pill--light">▶ 自动演示</button>
+            <button id="bi-pipe-next" type="button" class="bi-dark-pill">下一步 →</button>
+            <button id="bi-pipe-reset" type="button" class="bi-dark-pill">重置</button>
+          </div>
+        </div>
+
+        <div class="bi-pipeline-track-wrap">
+          <div id="bi-pipeline-track" class="bi-pipeline-track"></div>
+        </div>
+
+        <div class="bi-stage-grid">
+          <div id="bi-stage-card" class="bi-stage-card"></div>
+          <div class="bi-terminal">
+            <div class="bi-terminal-bar">
+              <span class="bi-terminal-dots"><i></i><i></i><i></i></span>
+              <span id="bi-terminal-title">FILE-BUS TRACE</span>
+            </div>
+            <pre id="bi-terminal-body" class="bi-terminal-body"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: DUAL MECHANISM INTERACTIVE LABS -->
+    <section id="bi-labs" class="bi-section" data-bi-section>
+      <div class="bi-container">
+        <div class="bi-section-head">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+              <span>03 · RESILIENCE & BOUNDED SELF-EVOLUTION LABS</span>
+            </div>
+            <h2 class="bi-h2">采集降级与有界自进化实验室</h2>
+            <p class="bi-sub">点击触发真实采集异常场景与四态路由状态机，直观检验系统如何在不碰反爬红线、不陷入死循环的前提下收敛交付。</p>
+          </div>
+        </div>
+
+        <div class="bi-labs-grid bi-reveal">
+          <!-- LAB A: L0-L5 -->
+          <div class="bi-lab-panel">
+            <div class="bi-lab-head">
+              <div>
+                <span class="bi-mono-tag">LAB A · ACQUISITION WATERFALL</span>
+                <h3 class="bi-lab-title">L0–L5 采集降级阶梯模拟</h3>
+              </div>
+              <span id="bi-ladder-cost" class="bi-mono-tag bi-mono-tag--cobalt">0 Token 落盘</span>
+            </div>
+
+            <div class="bi-lab-pills" role="group" aria-label="选择采集测试场景">
+              <button type="button" class="bi-lab-pill is-active" data-fallback-scenario="static">官网技术博客</button>
+              <button type="button" class="bi-lab-pill" data-fallback-scenario="waf">JS 空壳 / 403</button>
+              <button type="button" class="bi-lab-pill" data-fallback-scenario="canvas">Canvas 不可选页</button>
+              <button type="button" class="bi-lab-pill" data-fallback-scenario="captcha">强反爬 / 授权拦截</button>
+            </div>
+
+            <div id="bi-ladder" class="bi-ladder"></div>
+            <div id="bi-ladder-note" class="bi-lab-note"></div>
+          </div>
+
+          <!-- LAB B: 4-State Loop -->
+          <div class="bi-lab-panel">
+            <div class="bi-lab-head">
+              <div>
+                <span class="bi-mono-tag">LAB B · BOUNDED STATE MACHINE</span>
+                <h3 class="bi-lab-title">四态门禁与终审回环路由</h3>
+              </div>
+              <div class="bi-lab-pills" role="group" aria-label="切换状态机视角">
+                <button type="button" class="bi-lab-pill is-active" data-sm-mode="verifier">终审四态路由</button>
+                <button type="button" class="bi-lab-pill" data-sm-mode="pre_gate">写前门禁四态</button>
+              </div>
+            </div>
+
+            <div class="bi-sm-svg-wrap">
+              <div
+                style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-family:var(--font-mono);font-size:11px;color:rgba(255,255,255,0.68);">
+                <span id="bi-sm-svg-title">Phase 4 · 终审四态路由闭环</span>
+                <span>点击下方状态键触发流转路径</span>
+              </div>
+              <svg class="bi-sm-svg" viewBox="0 0 520 215" role="img" aria-label="四态路由状态机流转图">
+                <rect x="0" y="0" width="520" height="215" fill="#0c0d10" />
+
+                <!-- Paths -->
+                <path id="sm-path-pass" class="bi-sm-path" d="M150 96 C225 96, 250 38, 336 38" />
+                <path id="sm-path-rewrite" class="bi-sm-path" d="M150 105 H336" />
+                <path id="sm-path-research" class="bi-sm-path" d="M88 134 C88 182, 235 182, 260 165" />
+                <path id="sm-path-reject" class="bi-sm-path" d="M150 116 C225 116, 250 172, 336 172" />
+
+                <!-- Main Node -->
+                <rect x="20" y="74" width="130" height="58" rx="4" fill="#181736" stroke="#6c69ff" stroke-width="1.5" />
+                <text id="sm-node-main-label" x="85" y="100" fill="#ffffff" font-family="Inter, sans-serif"
+                  font-size="13" font-weight="700" text-anchor="middle">Verifier 终审</text>
+                <text x="85" y="118" fill="#a9a7ff" font-family="JetBrains Mono, monospace" font-size="9.5"
+                  text-anchor="middle">Schema + Lint</text>
+
+                <!-- Top Right: PASS -->
+                <rect x="336" y="14" width="164" height="46" rx="4" fill="#0f1f16" stroke="rgba(34,197,94,0.55)" />
+                <text id="sm-node-pass-label" x="418" y="35" fill="#4ade80" font-family="JetBrains Mono, monospace"
+                  font-size="11.5" font-weight="700" text-anchor="middle">PASS / GAPS</text>
+                <text x="418" y="50" fill="rgba(255,255,255,0.65)" font-family="Inter, sans-serif" font-size="10.5"
+                  text-anchor="middle">放行交付入库</text>
+
+                <!-- Mid Right: REWRITE / BRIEF -->
+                <rect x="336" y="82" width="164" height="46" rx="4" fill="#21180a" stroke="rgba(249,156,0,0.55)" />
+                <text id="sm-node-mid-label" x="418" y="103" fill="#fbbf24" font-family="JetBrains Mono, monospace"
+                  font-size="11.5" font-weight="700" text-anchor="middle">Writer 修订</text>
+                <text x="418" y="118" fill="rgba(255,255,255,0.65)" font-family="Inter, sans-serif" font-size="10.5"
+                  text-anchor="middle">定点改写 / 导引</text>
+
+                <!-- Bottom Mid: RESEARCH LOOP -->
+                <rect x="194" y="146" width="122" height="46" rx="4" fill="#17162e" stroke="rgba(108,105,255,0.55)" />
+                <text id="sm-node-back-label" x="255" y="167" fill="#a9a7ff" font-family="JetBrains Mono, monospace"
+                  font-size="11" font-weight="700" text-anchor="middle">增量补搜</text>
+                <text x="255" y="182" fill="rgba(255,255,255,0.65)" font-family="Inter, sans-serif" font-size="10"
+                  text-anchor="middle">0 新增即熔断</text>
+
+                <!-- Bottom Right: FAIL / PENDING -->
+                <rect x="336" y="146" width="164" height="46" rx="4" fill="#241013" stroke="rgba(239,68,68,0.55)" />
+                <text id="sm-node-fail-label" x="418" y="167" fill="#f87171" font-family="JetBrains Mono, monospace"
+                  font-size="11.5" font-weight="700" text-anchor="middle">熔断声明缺口</text>
+                <text x="418" y="182" fill="rgba(255,255,255,0.65)" font-family="Inter, sans-serif" font-size="10.5"
+                  text-anchor="middle">受上限保护收敛</text>
+              </svg>
+            </div>
+
+            <div id="bi-sm-pills" class="bi-lab-pills"></div>
+            <div id="bi-sm-detail" class="bi-sm-detail"></div>
+            <div id="bi-sm-guards" class="bi-guard-badges"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: CONTEXT ISOLATION, DUAL RUNTIME & 11 ZERO-TOKEN SCRIPTS -->
+    <section id="bi-runtime" class="bi-section" data-bi-section>
+      <div class="bi-container">
+        <div class="bi-section-head">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+              <span>04 · CONTEXT ISOLATION & DUAL RUNTIME</span>
+            </div>
+            <h2 class="bi-h2">上下文隔离、双运行时与零 Token 脚本矩阵</h2>
+            <p class="bi-sub">为什么本地部署大模型也能稳跑全自动生产？把状态与正文留在磁盘，只让模型在干净上下文窗口中专注推理判断。</p>
+          </div>
+        </div>
+
+        <div class="bi-runtime-top bi-reveal">
+          <!-- Context Window Visualizer -->
+          <div class="bi-panel-card">
+            <div class="bi-lab-head">
+              <div>
+                <span class="bi-mono-tag">CONTEXT WINDOW BUDGET</span>
+                <h3 class="bi-lab-title">单节点上下文占窗对比</h3>
+              </div>
+              <span id="bi-ctx-badge" class="bi-mono-tag bi-mono-tag--cobalt">上下文安全余量 > 70%</span>
+            </div>
+
+            <div class="bi-lab-pills">
+              <button type="button" class="bi-lab-pill is-active" data-ctx-mode="filebus">文件总线无历史模式</button>
+              <button type="button" class="bi-lab-pill" data-ctx-mode="legacy">传统单对话累计模式</button>
+            </div>
+
+            <div id="bi-ctx-bars" class="bi-ctx-bars"></div>
+
+            <div class="bi-ctx-legend">
+              <span><i style="background:#1a1926;"></i>Skill 契约</span>
+              <span><i style="background:#ef4444;"></i>历史对话累积</span>
+              <span><i style="background:#221fc3;"></i>局部文献片段</span>
+              <span><i style="background:#22c55e;"></i>紧凑 JSON 输出</span>
+            </div>
+
+            <p id="bi-ctx-desc" style="margin:0;font-size:13px;line-height:1.6;color:var(--bi-ink-soft);"></p>
+          </div>
+
+          <!-- Dual Runtime Switcher -->
+          <div class="bi-panel-card bi-panel-card--dark">
+            <span class="corner-pixel corner-pixel--top" aria-hidden="true"></span>
+            <div class="bi-lab-head">
+              <div>
+                <span class="bi-mono-tag bi-mono-tag--dark">PORTABLE RUNTIME</span>
+                <h3 class="bi-lab-title" style="color:#fff;">双运行时零改动切换</h3>
+              </div>
+              <div class="bi-lab-pills">
+                <button type="button" class="bi-dark-pill is-active" data-runtime-mode="local_llm">本地部署大模型</button>
+                <button type="button" class="bi-dark-pill" data-runtime-mode="antigravity">云端 / 宿主 Agent</button>
+              </div>
+            </div>
+
+            <div id="bi-runtime-body" style="display:flex;flex-direction:column;gap:14px;"></div>
+          </div>
+        </div>
+
+        <!-- 11 Zero-Token Scripts Matrix -->
+        <div class="bi-reveal">
+          <div class="bi-scripts-head">
+            <div>
+              <h3>11 个零 Token Python 工具脚本矩阵</h3>
+            </div>
+            <div class="bi-filter-bar">
+              <button type="button" class="bi-filter-btn is-active" data-script-filter="all">全部 (11)</button>
+              <button type="button" class="bi-filter-btn" data-script-filter="plan">规划</button>
+              <button type="button" class="bi-filter-btn" data-script-filter="queue">检索队列</button>
+              <button type="button" class="bi-filter-btn" data-script-filter="fetch">采集门禁</button>
+              <button type="button" class="bi-filter-btn" data-script-filter="write">写作终审</button>
+              <button type="button" class="bi-filter-btn" data-script-filter="publish">发布构建</button>
+            </div>
+          </div>
+
+          <div id="bi-scripts-grid" class="bi-scripts-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 6: 6-TRACK RADAR & INTERACTIVE DATA INTERFACES -->
+    <section id="bi-interfaces" class="bi-section" data-bi-section>
+      <div class="bi-container">
+        <div class="bi-section-head">
+          <div>
+            <div class="eyebrow">
+              <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+              <span>05 · 6-TRACK RADAR & WEB DATA INTERFACES</span>
+            </div>
+            <h2 class="bi-h2">六维雷达赛道与 Web 数据接口契约</h2>
+            <p class="bi-sub"><code>tracks.json</code> 定义每日发现雷达边界；<code>website/data/*.json</code>
+              驱动门户全部动态卡片、深析轮播与反向订阅闭环。</p>
+          </div>
+        </div>
+
+        <div id="bi-tracks-grid" class="bi-tracks-grid bi-reveal"></div>
+
+        <!-- Interactive JSON Data Interface Explorer -->
+        <div class="bi-iface-wrap bi-reveal">
+          <div class="bi-iface-tabs">
+            <div class="bi-iface-tab-list" role="tablist" aria-label="Web 数据接口切换">
+              <button type="button" class="bi-filter-btn is-active"
+                data-iface-id="daily_metrics">daily_metrics.json</button>
+              <button type="button" class="bi-filter-btn"
+                data-iface-id="featured_deep_dives">featured_deep_dives.json</button>
+              <button type="button" class="bi-filter-btn"
+                data-iface-id="reports_manifest">reports_manifest.json</button>
+              <button type="button" class="bi-filter-btn"
+                data-iface-id="subscription_queue">subscription_queue.json</button>
+            </div>
+            <span class="bi-mono-tag">HTTP no-store 实时 / file:// .js 镜像</span>
+          </div>
+
+          <div class="bi-iface-grid">
+            <div id="bi-iface-preview" class="bi-iface-preview"></div>
+            <div class="bi-iface-code-wrap">
+              <div class="bi-iface-code-bar">
+                <span id="bi-iface-filename">website/data/daily_metrics.json</span>
+                <button id="bi-iface-copy" type="button" class="bi-copy-btn">复制 JSON</button>
+              </div>
+              <pre id="bi-iface-pre" class="bi-iface-pre"></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Publish Write-Order Guard Strip -->
+        <div class="bi-write-order bi-reveal" aria-label="发布写入强顺序约束">
+          <div class="bi-order-step">
+            <strong>01 · preflight</strong>
+            <span>零 Token 扫描当日 reports/，判定 recommended_scope (full|single)</span>
+          </div>
+          <div class="bi-order-step">
+            <strong>02 · merge-manifest</strong>
+            <span>安全合并 overrides，校验 track 枚举且不丢失历史覆盖</span>
+          </div>
+          <div class="bi-order-step">
+            <strong>03 · metrics / featured</strong>
+            <span>仅 full 模式更新首页 4 卡与 2–4 篇重点深析轮播</span>
+          </div>
+          <div class="bi-order-step">
+            <strong>04 · build-and-verify</strong>
+            <span>自动执行 build.py 同步 .js 镜像并校验全部跳转命中</span>
+          </div>
+        </div>
+
+        <!-- Bottom CTA Band -->
+        <div class="bi-cta-band grain-dark bi-reveal">
+          <span class="corner-pixel corner-pixel--bottom" aria-hidden="true"></span>
+          <div>
+            <div class="eyebrow eyebrow--on-dark">
+              <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
+              <span>EXPLORE LIVE OUTPUTS</span>
+            </div>
+            <h3>立即查看 Bot 最新核验产出的技术洞察</h3>
+          </div>
+          <div class="bi-cta-actions">
+            <button id="bot-open-latest-daily" type="button" class="pill pill--light pill--lg">阅读最新技术洞察日报 →</button>
+            <a href="#/" class="pill pill--ghost-dark pill--lg">返回知识库首页</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="data/reports.js"></script>
+  <script src="data/daily_metrics.js"></script>
+  <script src="data/featured_deep_dives.js"></script>
+  <script src="bot-info.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>

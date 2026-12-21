@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+if [ -f .dc-repos/web.git/HEAD ]; then
+    exec git --git-dir="$PWD/.dc-repos/web.git" --work-tree="$PWD" "$@"
+fi
+if [ -e .git ] && git ls-files --error-unmatch -- git-web >/dev/null 2>&1; then
+    exec git "$@"
+fi
+echo "找不到 web 仓库，请检查 .dc-repos 或在对应仓库的克隆中使用。" >&2
+exit 1
