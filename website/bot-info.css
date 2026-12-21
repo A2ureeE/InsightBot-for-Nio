@@ -431,94 +431,60 @@
   color: rgba(255, 255, 255, 0.62);
 }
 
-/* Before / After Visual Comparison Strip */
-.bi-compare-strip {
-  margin-top: 32px;
+/* Workflow release notes */
+.bi-release {
+  margin-top: 42px;
+  padding: clamp(22px, 3vw, 36px) 0 0;
+  border-top: 1px solid var(--bi-line);
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 16px;
-  align-items: stretch;
+  grid-template-columns: minmax(200px, 0.55fr) minmax(0, 2fr);
+  gap: 32px;
 }
-
-.bi-compare-box {
-  border: 1px solid var(--bi-line);
-  background: var(--bi-surface);
-  padding: 18px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.bi-release h2 {
+  font: 650 clamp(32px, 3.8vw, 52px)/1.1 var(--font-mono);
+  letter-spacing: -.065em;
+  margin: 14px 0;
 }
-
-.bi-compare-box--after {
-  background: #ffffff;
-  border-color: rgba(0, 149, 154, 0.30);
-  box-shadow: inset 3px 0 0 var(--bi-cobalt);
+.bi-release button {
+  padding: 6px 0;
+  background: none;
+  border: 0;
+  color: #007478;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
-
-.bi-compare-title {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--bi-ink-muted);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.bi-compare-box--after .bi-compare-title {
-  color: var(--bi-cobalt);
-}
-
-.bi-compare-chips {
+.bi-release button:hover { text-decoration: underline; }
+.bi-release-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 24px 32px;
 }
-
-.bi-compare-chip {
-  padding: 8px 10px;
-  border: 1px solid var(--bi-line);
-  background: rgba(255, 255, 255, 0.7);
-  font-size: 12.5px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.bi-release-list h3 {
+  margin: 0 0 7px;
+  font-size: 17px;
+  line-height: 1.4;
 }
-
-.bi-compare-chip strong {
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.bi-compare-chip span {
-  font-size: 11px;
-  color: var(--bi-ink-muted);
-}
-
-.bi-compare-box--after .bi-compare-chip {
-  background: var(--bi-surface);
-  border-color: rgba(0, 149, 154, 0.18);
-}
-
-.bi-compare-arrow {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  align-self: center;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--bi-ink);
-  color: #ffffff;
-  font-family: var(--font-mono);
+.bi-release-list p, .bi-reading-row p {
+  margin: 0;
   font-size: 14px;
-  font-weight: 700;
+  line-height: 1.75;
+  color: var(--bi-ink-soft);
 }
+.bi-reading-row { border-top: 1px solid var(--bi-line); padding-top: 12px; }
+.bi-reading-row strong { font-size: 14px; margin-right: 12px; }
+.bi-reading-row code { font-size: 12px; color: #006c71; overflow-wrap: anywhere; }
+.bi-reading-row p { margin-top: 5px; font-size: 13px; }
+.bi-fc-node:focus-visible rect, .bi-svg-node:focus-visible rect {
+  stroke: #3886ef;
+  stroke-width: 3px;
+}
+.bi-fc-node text { user-select: none; }
+.bi-fc-stage, .bi-fc-shell, .bi-io-row > *, .bi-stage-grid > *,
+.bi-script-card, .bi-runtime-top > *, .bi-track-card, .bi-labs-grid > * { min-width: 0; }
+.bi-script-name, .bi-io-row, .bi-inspector-box p, .bi-mono-tag,
+.bi-track-query, .bi-spec-tile { overflow-wrap: anywhere; }
 
-/* --------------------------------------------------------------------------
-   3. INTERACTIVE ARCHITECTURE FLOWCHART & LAYERED BLUEPRINT (#bi-arch)
-   -------------------------------------------------------------------------- */
 .bi-arch-toolbar {
   display: flex;
   justify-content: space-between;
@@ -605,14 +571,6 @@
 
 .bi-fc-edge.is-active-red {
   stroke: #dc2626;
-}
-
-.bi-fc-edge-lbl {
-  transition: opacity 0.22s ease;
-}
-
-.bi-fc-edge-lbl.is-dimmed {
-  opacity: 0.2;
 }
 
 .bi-fc-node {
@@ -1068,9 +1026,9 @@
 
 .bi-pipeline-track {
   display: grid;
-  grid-template-columns: repeat(8, minmax(126px, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(142px, 1fr);
   gap: 10px;
-  min-width: 1020px;
   position: relative;
 }
 
@@ -1188,37 +1146,6 @@
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.025em;
-}
-
-.bi-ratio-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.bi-ratio-labels {
-  display: flex;
-  justify-content: space-between;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.68);
-}
-
-.bi-ratio-bar {
-  height: 7px;
-  background: rgba(255, 255, 255, 0.12);
-  display: flex;
-  overflow: hidden;
-}
-
-.bi-ratio-llm {
-  background: var(--bi-cobalt-light);
-  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.bi-ratio-script {
-  background: var(--bi-emerald);
-  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .bi-io-list {
@@ -1546,69 +1473,6 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.bi-ctx-row {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.bi-ctx-row-head {
-  display: flex;
-  justify-content: space-between;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--bi-ink-soft);
-}
-
-.bi-ctx-track {
-  height: 16px;
-  background: var(--bi-surface);
-  border: 1px solid var(--bi-line);
-  display: flex;
-  overflow: hidden;
-}
-
-.bi-ctx-seg {
-  height: 100%;
-  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.bi-ctx-seg--sys {
-  background: #050b27;
-}
-
-.bi-ctx-seg--hist {
-  background: #ef4444;
-}
-
-.bi-ctx-seg--doc {
-  background: var(--bi-cobalt);
-}
-
-.bi-ctx-seg--out {
-  background: var(--bi-emerald);
-}
-
-.bi-ctx-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  font-size: 11.5px;
-  color: var(--bi-ink-soft);
-}
-
-.bi-ctx-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.bi-ctx-legend i {
-  width: 9px;
-  height: 9px;
-  display: inline-block;
 }
 
 .bi-runtime-specs {
@@ -1996,21 +1860,31 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .bi-compare-strip {
+  .bi-release {
     grid-template-columns: 1fr;
   }
 
-  .bi-compare-arrow {
-    transform: rotate(90deg);
-    margin: 0 auto;
+  .bi-release header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 18px;
   }
+  .bi-release header .eyebrow { width: 100%; }
+  .bi-release h2 { margin: 6px 0; }
+  .bi-fc-stage { padding: 14px; }
+  .bi-fc-legend { flex-wrap: wrap; }
+  .bi-schematic-foot { flex-wrap: wrap; }
+  .bi-pipeline-controls, .bi-stage-head { gap: 14px; }
 }
 
 @media (max-width: 560px) {
+  .bot-header-actions #bot-header-latest { display: none; }
   .bi-scripts-grid,
   .bi-tracks-grid,
   .bi-write-order,
-  .bi-compare-chips,
+  .bi-release-list,
   .bi-mini-cards,
   .bi-runtime-specs {
     grid-template-columns: 1fr;

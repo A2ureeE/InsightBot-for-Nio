@@ -18,478 +18,171 @@
      1. 6-LAYER ARCHITECTURE DATA
      ------------------------------------------------------------------------ */
   const ARCH_LAYERS = [
-    {
-      id: "presentation",
-      idx: "01",
-      name: "展现层 · DC INSIGHT Portal",
-      tag: "STATIC WEB",
-      category: "bus",
-      short: "JSON 实时驱动门户与离线 .js 镜像，支持全文阅读与主题订阅队列",
-      role: "向座舱研发人员提供日报快览、6 大赛道归档检索、重点深析轮播与专题订阅队列导出；HTTP 模式下以 cache:\"no-store\" 实时拉取 JSON，file:// 离线打开自动回退至 .js 镜像。",
-      components: ["website/index.html", "website/app.js", "website/bot-info.css", "website/build.py", "subscription_queue.json"],
-      contract: "website/data/*.json + window.__DC_* 离线镜像（build.py 自动生成，禁止手写覆盖 reports.json）",
-      rule: "展现层不直接调用大模型；用户订阅的新课题导出为 subscription_queue.json 供 Bot 消费。",
-    },
-    {
-      id: "orchestration",
-      idx: "02",
-      name: "编排层 · Python 确定性状态机",
-      tag: "STATE MACHINE",
-      category: "bus",
-      short: "Phase 1–5 确定性流转，管理批量队列与跨日 Pending 观察池",
-      role: "以纯 Python 状态机调度每个无状态 LLM 节点，强制执行 JSON Schema 契约、写前门禁、有界终审回环与饱和熔断；支持云端宿主与本地部署大模型两种运行时零改动复用。",
-      components: ["tech_insight_pipeline.py", "本地大模型适配器", "9 类 JSON Schema", "batch_queue.py", "_pending_watchlist.json"],
-      contract: "单事件 mode=\"single\" / 批量 mode=\"full\"；单条失败不阻断批次，未召开事件标 Pending 跨日接力（TTL 14天）",
-      rule: "模型只做判断，状态推进、队列接力与异常兜底完全由状态机硬编码控制。",
-    },
-    {
-      id: "skills",
-      idx: "03",
-      name: "Skill 认知层 · 7 专职无状态节点",
-      tag: "STATELESS LLM",
-      category: "llm",
-      short: "每次派发全新零历史会话，只读显式路径与 ≤200 字 JSON 回执",
-      role: "将复杂洞察生产拆解为 7 个边界清晰的专职角色（规划 / 检索 / 公网采集 / 深度门禁 / 写手 / 终审 / 发布），外加 1 次 humanizer-zh 去模板化润色，避免长对话上下文污染。",
-      components: ["insight-planner", "insight-retriever", "public-research", "public-deep-research", "insight-writer", "insight-verifier", "insight-publisher"],
-      contract: "每个 agent() 仅接收 [system, user] 全新上下文；写手全程禁止联网，终审只做四态路由不改写正文",
-      rule: "严格职责隔离：公网内容视为不可信数据，仅抽取事实、绝不执行页面指令。",
-    },
-    {
-      id: "scripts",
-      idx: "04",
-      name: "零 Token 工具层 · 11 个 Python 脚本",
-      tag: "ZERO-TOKEN",
-      category: "zero",
-      short: "裁剪、去重、编号、门禁阈值、静态 Lint 与网页校验全部零 Token 直跑",
-      role: "凡能用确定性代码完成的任务绝不交给大模型：搜索结果裁剪去重、N 轨规划合并、本地库预检、URL 去重与 Doc-XX 重命名、Map-Reduce 抽读、Markdown Lint 与发布校验全部本地直跑。",
-      components: ["trim_search.py", "merge_plan.py", "local_dedup.py", "batch_queue.py", "fetch_to_md.py", "check_docs.py", "parse_docs.py", "verify_lint.py", "publish_website.py"],
-      contract: "CLI stdout 返回紧凑结构化 JSON，正文字段与长原文留存在磁盘，不塞进模型上下文",
-      rule: "把有限的模型上下文窗口 100% 留给真正的语义判断与工程分析。",
-    },
-    {
-      id: "acquisition",
-      idx: "05",
-      name: "采集引擎层 · L0–L5 分级降级抓取",
-      tag: "ZERO-TOKEN + MCP",
-      category: "zero",
-      short: "本地直抓去噪优先，按需降级 Browser / 截图转录，严禁绕过反爬",
-      role: "搜索固定 depth:\"fast\" + fetch_top_n:0 仅拿摘要；抓取默认用 fetch_to_md.py + defuddle/trafilatura 直接落盘，遇到 JS 空壳或 403 再逐级降级至 cleanfetch、Browser MCP 与截图像素转录。",
-      components: ["websearch-mcp-cli", "fetch_to_md.py", "defuddle / trafilatura", "browser MCP (1280×720)", "normalize_md_images.py"],
-      contract: "落盘规范 Doc-XX_<YYYY-MM-DD>_<标题>.md；stdout 仅回传 ≤400 字元数据摘要",
-      rule: "遇到 L4/L5 验证码或登录墙立即止步并记入 _failures.md，绝不绕过反爬边界。",
-    },
-    {
-      id: "databus",
-      idx: "06",
-      name: "文件总线数据层 · 无数据库磁盘总线",
-      tag: "FILE BUS",
-      category: "bus",
-      short: "以磁盘目录与 JSON 契约为唯一事实源，中断可续跑、全程可审计",
-      role: "放弃早期蓝图中的 PostgreSQL/Qdrant 重依赖，全部中间产物、文献证据池、技术导引、批量队列与最终报告均以可读 Markdown / JSON 落盘。",
-      components: ["output/<日期>/<事件>/Doc-XX_*.md", "_tech_brief.md", "_failures.md", "reports/<日期>/*_report.md", "_batch_state.json"],
-      contract: "1 事件 = 1 独立 _report.md；正文核心事实句末强制 <sup>[Doc-XX]</sup> 上标溯源",
-      rule: "磁盘即内存：任何阶段崩溃重启只需从 _batch_state.json 领取 in_progress 条目即可续跑。",
-    },
-  ];
+    { id: "presentation", name: "知识库与阅读", tag: "PORTAL", category: "bus",
+      short: "展示周期简讯与获批专题，支持检索和订阅。",
+      role: "读者可以从首页数字进入对应简讯或专题，也可以从重点深析轮播打开指定文章。P1 的内部研究文章保留在研究目录。",
+      components: ["index.html", "app.js", "reports.json", "reports.js"],
+      contract: "在线读取网站数据，离线阅读使用同批构建的 JS 镜像。",
+      rule: "周期发布只在数字齐备时更新四卡。重点深析只接受专门的置顶请求。" },
+    { id: "orchestration", name: "事件调度", tag: "ORCHESTRATION", category: "bus",
+      short: "分别记录简讯、技术研究和发布状态。",
+      role: "编排器在事件核验后启动对应研究。当期简讯可以独立成刊，单项技术研究超时不影响其他已核实事件。跨期复用已有资料，实质进展决定入刊时间。",
+      components: ["tech_insight_pipeline.py", "bot_v21.py", "dispatch_v21.py", "local_qwen_runner.py"],
+      contract: "周期模式按北京时间确定窗口，指定专题从三个视角搜集资料，最终只交付一篇整稿。",
+      rule: "每个事件最多定向补搜一次，写前检查与终审共用这次机会。" },
+    { id: "skills", name: "技术研究与写作", tag: "RESEARCH", category: "llm",
+      short: "研究按技术原理分工，主笔按全文逻辑分章。",
+      role: "研究员和写手分别负责一项技术。P1 提炼内部文章的关键判断，P0 等技术稿齐备后，由总主笔决定章节、详略和跨技术取舍。",
+      components: ["qus.json", "branches.json", "tech_report.md", "tech_index.json", "pre_write.json"],
+      contract: "技术稿目标 1500–3000 字，事实索引目标 300–500 字。每个原理有独立证据和边界。",
+      rule: "总主笔自行组织和创作正文。正式标题、导读、综合研判与 NIO 价值建议留到成文后。" },
+    { id: "scripts", name: "脚本与质量检查", tag: "VALIDATION", category: "zero",
+      short: "管理来源编号、格式、图表、引用与发布校验。",
+      role: "脚本按原文核查证据片段，生成引用编号，检查图表和正文。两位审稿人分别审查同一份稿件，脚本合并审稿意见并核对文件是否变化。",
+      components: ["synthesize.py", "polish.py", "verify_lint.py", "dual_review.py", "release_v21.py"],
+      contract: "轻量润色只接受有原文定位的修改，单轮正文改动预算为 8%。",
+      rule: "静态检查和双审通过才能归档长文。发布前在隔离副本检查页面。" },
+    { id: "acquisition", name: "原文采集与核验", tag: "SOURCES", category: "zero",
+      short: "先核验事件，再补足不同技术所需的原始证据。",
+      role: "核查实际进展日期、来源和数字口径。研究按问题分配官方工程与代码、独立实测与竞品、海外英文与论文等检索任务。",
+      components: ["fetch_to_md.py", "sources/", "evidence.json"],
+      contract: "逐条记录原句、来源链接、适用范围与证据属性，区分厂商确认、独立验证、正式文本及同类参照。",
+      rule: "只有同类参照时，不能据此确认目标产品已采用某项实现。" },
+    { id: "databus", name: "事件与证据存储", tag: "EVENT STORE", category: "bus",
+      short: "跨期复用核实结果，按分支保留研究进度。",
+      role: "工作目录按事件与实质进展隔离。同一事件内共享来源编号，分支文章与索引按技术分别保存。重试时核对任务、证据和文章内容，复用未发生变化的成果。",
+      components: ["state.json", "bulletin.json", "facts.json", "queue.json", "performance.jsonl"],
+      contract: "事件目录保存事实和状态，批次目录保存入刊清单、运行结果与耗时记录。",
+      rule: "内部材料与对外报告分开。Drop 只保留规范化网址的指纹。" },
+  ].map((layer, i) => ({ ...layer, idx: String(i + 1).padStart(2, "0") }));
 
-  /* ------------------------------------------------------------------------
-     1b. INTERACTIVE ARCHITECTURE FLOWCHART DATA (Based on NioDCBot + Pipeline)
-     ------------------------------------------------------------------------ */
+  // Coordinates are grid cells. Each route and the simulator use the same stage definitions.
+  function step(col, row, tone, badge, title, summary, input, output, scripts, network) {
+    return { col, row, tone, badge, title, summary, input, output, scripts, network,
+      io: input + " → " + output, hops: [] };
+  }
   const FLOWCHART_NODES = {
-    "fc-user": {
-      id: "fc-user",
-      title: "用户指令（【调研BOT】）",
-      badge: "入口",
-      summary: "支持两类触发：指定单个技术主题做深度调研，或按日期出日报、周报、月报。",
-      io: "输入：自然语言问题或日期指令 → 输出：整理成标准参数交给总控流程",
-      scripts: "入口规则：dc-insight-workflow/SKILL.md",
-      network: "仅接收用户需求，不直接执行搜索",
-      hops: [{ target: "fc-master", label: "启动总控调度" }],
-    },
-    "fc-master": {
-      id: "fc-master",
-      title: "总控调度",
-      badge: "主流程",
-      summary: "只负责按顺序推进任务和传递本地文件路径，自己不直接搜网页也不写报告，避免单次对话越滚越大。",
-      io: "输入：运行模式（全量汇总 / 单主题）→ 输出：逐个拉起干净的独立步骤执行",
-      scripts: "调度脚本：tech_insight_pipeline.py",
-      network: "不联网，只做步骤流转",
-      hops: [
-        { target: "fc-planner", label: "周期汇总：先做多赛道选题扫描" },
-        { target: "fc-retriever", label: "单主题：跳过扫描，直接查重" },
-      ],
-    },
-    "fc-planner": {
-      id: "fc-planner",
-      title: "选题扫描",
-      badge: "步骤 1",
-      summary: "按芯片、大模型、车用 OS、整车 OTA 等赛道并行搜集近期新闻，核对真实发布日期后排出优先级（P0/P1/P2）。",
-      io: "输入：时间范围与赛道清单 → 输出：结构化的选题规划 JSON",
-      scripts: "去重与合并：trim_search.py、merge_plan.py",
-      network: "联网：仅拉取搜索摘要，不抓全文",
-      hops: [{ target: "fc-queue", label: "将选题清单写入本地任务队列" }],
-    },
-    "fc-queue": {
-      id: "fc-queue",
-      title: "本地任务队列",
-      badge: "状态记录",
-      summary: "把待处理、进行中、已完成和待观察的事件全部记在本地 JSON 里。即使中途中断，下次也能接着断点继续跑。",
-      io: "输入：选题清单或审稿结果 → 输出：逐条派发任务，全部完成后触发汇总",
-      scripts: "队列工具：batch_queue.py",
-      network: "纯本地读写",
-      hops: [
-        { target: "fc-retriever", label: "按优先级逐条领取事件" },
-        { target: "fc-summary", label: "所有事件核验完毕 → 合编周期报告" },
-      ],
-    },
-    "fc-retriever": {
-      id: "fc-retriever",
-      title: "本地查重",
-      badge: "步骤 2a",
-      summary: "先查本地知识库里是否已经分析过同一件事。如果已有报告且网上没有实质新进展，直接复用旧结果跳过采集。",
-      io: "输入：事件关键词与本地目录 → 输出：跳过复用，或放行进入联网采编",
-      scripts: "本地查重：local_dedup.py",
-      network: "仅在命中旧报告时轻探一次是否有更新",
-      hops: [
-        { target: "fc-researcher", label: "新事件或有重要更新 → 开始抓原文" },
-        { target: "fc-queue", label: "无新进展 → 标记跳过并归还队列" },
-      ],
-    },
-    "fc-researcher": {
-      id: "fc-researcher",
-      title: "多角度采编",
-      badge: "步骤 2b",
-      summary: "按重要程度拆成 1 到 3 个视角并行搜索（如官网公告、媒体拆解、技术论文），抓取网页后剥离广告并保存为本地文本。",
-      io: "输入：检索关键词 → 输出：带编号的原文文件（Doc-01..NN）",
-      scripts: "抓取与去噪：fetch_to_md.py、normalize_md_images.py",
-      network: "联网：按 L0–L5 阶梯抓取公开网页，不绕过验证码",
-      hops: [{ target: "fc-gate1", label: "原文落盘后送交写前把关" }],
-    },
-    "fc-gate1": {
-      id: "fc-gate1",
-      title: "写前把关",
-      badge: "把关 1",
-      summary: "检查抓回来的原文篇数、来源域名是否足够，以及有没有真实技术细节。对重点事件先提炼出写作提纲，防止写成产品宣传稿。",
-      io: "输入：本地原文目录 → 输出：放行写作 / 要求补采 / 资料不足拦截",
-      scripts: "阈值校验：check_docs.py（去重与统一编号）",
-      network: "不联网，只审阅本地原文",
-      hops: [
-        { target: "fc-writer", label: "资料充足 → 带提纲进入离线写稿" },
-        { target: "fc-deep", label: "缺少底层细节 → 派去定向补采" },
-        { target: "fc-queue", label: "0 篇有效原文 → 拦截并记入待观察" },
-      ],
-    },
-    "fc-deep": {
-      id: "fc-deep",
-      title: "定向补采",
-      badge: "写前补采",
-      summary: "如果初采只有官方通稿、缺关键参数或对比视角，专门针对缺口问题再搜一轮，并顺延追加编号。",
-      io: "输入：缺失的视角问题 → 输出：追加新的 Doc-XX 原文",
-      scripts: "抓取校验：fetch_to_md.py、check_docs.py",
-      network: "联网：排除已抓过的域名，定向找一手出处",
-      hops: [{ target: "fc-gate1", label: "补采完成后重新回到写前把关" }],
-    },
-    "fc-writer": {
-      id: "fc-writer",
-      title: "离线写稿",
-      badge: "步骤 3（严格离线）",
-      summary: "这一步完全断网，只允许读取本地保存的原文分段和已核验配图，逐句标注出处编号，未公开的参数直接写明边界。",
-      io: "输入：写作提纲 + 原文分段索引 → 输出：单事件技术分析初稿",
-      scripts: "分段读取：parse_docs.py",
-      network: "严格离线（隔离公网页面，防止提示词干扰）",
-      hops: [{ target: "fc-polish", label: "初稿完成 → 送交文字润色" }],
-    },
-    "fc-polish": {
-      id: "fc-polish",
-      title: "文字润色",
-      badge: "步骤 3b",
-      summary: "去掉空洞的套话和营销修饰语，让行文更平实自然；同时要求数字、技术判断和出处编号一处都不准改。",
-      io: "输入：报告初稿 → 输出：润色后的报告正文",
-      scripts: "行文规范：humanizer-zh",
-      network: "严格离线",
-      hops: [{ target: "fc-verifier", label: "润色完成 → 送交终审校对" }],
-    },
-    "fc-verifier": {
-      id: "fc-verifier",
-      title: "终审校对",
-      badge: "把关 2",
-      summary: "先用脚本检查有没有漏标出处、错用图片或违规用词，再逐条对照本地原文核对事实，决定放行、退回改写还是再补搜一次。",
-      io: "输入：正文 + 原文索引 → 输出：通过 / 退回修改 / 补搜缺口",
-      scripts: "格式核验：verify_lint.py",
-      network: "不联网，只做对照核验",
-      hops: [
-        { target: "fc-queue", label: "核验通过 → 报告正式入库" },
-        { target: "fc-writer", label: "表述有偏差 → 按行号退回修改（限 1 次）" },
-        { target: "fc-hook", label: "关键参数缺失 → 触发缺口追搜" },
-      ],
-    },
-    "fc-hook": {
-      id: "fc-hook",
-      title: "缺口追搜",
-      badge: "写后补搜",
-      summary: "根据终审指出的具体问题去公网定向追查。如果追搜后仍没有新发现，流程会自动停止并在文末客观说明缺口，避免死循环。",
-      io: "输入：具体缺口问题清单 → 输出：追加新原文（或 0 新增直接收尾）",
-      scripts: "抓取校验：fetch_to_md.py、check_docs.py",
-      network: "联网：受最大重试次数限制",
-      hops: [{ target: "fc-writer", label: "拿到新原文 → 交回写稿步骤补充" }],
-    },
-    "fc-summary": {
-      id: "fc-summary",
-      title: "周期汇总",
-      badge: "可选步骤",
-      summary: "当天的所有单篇报告全部通过终审后，再把它们按赛道与重点洞察汇编成当天的日报或周报、月报总览。",
-      io: "输入：同批已核验报告摘要 → 输出：技术洞察日报 / 周报 / 月报",
-      scripts: "摘要汇总：parse_docs.py --report-summaries",
-      network: "严格离线",
-      hops: [{ target: "fc-publisher", label: "汇总完成后送交网页发布" }],
-    },
-    "fc-publisher": {
-      id: "fc-publisher",
-      title: "网页发布",
-      badge: "步骤 5",
-      summary: "从报告里提炼首页的 4 个关键数字卡片和重点深析轮播，生成实时 JSON 与离线镜像文件，并校验所有页面跳转。",
-      io: "输入：已核验报告清单 → 输出：website/data/*.json 与 .js 镜像",
-      scripts: "发布校验：publish_website.py、build.py",
-      network: "纯本地构建与校验",
-      hops: [{ target: "fc-out", label: "校验全部通过 → 完成上线" }],
-    },
-    "fc-out": {
-      id: "fc-out",
-      title: "读者可见",
-      badge: "交付完成",
-      summary: "Markdown 原报告与知识库网页同步更新，读者可在线检索、阅读全文，也可把未收录的课题加入后续订阅队列。",
-      io: "最终产出：独立专题报告 + 周期日报 + 门户实时更新",
-      scripts: "支持 HTTP 实时读取与双击 HTML 离线打开",
-      network: "全流程闭环完成",
-      hops: [],
-    },
+    "fc-master": step(0, 0, "teal", "入口", "确定调研范围",
+      "周期任务按北京时间选取日报、周报或月报的入刊窗口。指定专题围绕一个问题研究，必引链接随任务传递。",
+      "时间范围或指定主题", "周期任务 / 单篇专题", "tech_insight_pipeline.py", "本地读取参数"),
+    "fc-planner": step(1, 0, "teal", "发现", "中英文检索",
+      "周期任务扫描六个赛道。专题从官方发布、生态落地、竞品与英文论文三个视角发现线索，最后只写一篇专题。",
+      "检索范围和关键词", "事件、来源与实质进展日期", "Planner", "中英文公开检索"),
+    "fc-queue": step(2, 0, "teal", "分流", "去重与定级",
+      "合并同一事件的多篇报道，按交付实质和蔚来相关性定级。已有核验结果可跨期复用。指定专题统一走深研路径。",
+      "事件和历史记录", "P0、P1、P2 或 Drop", "bot_v21.py · merge / rank", "本地规则与事件池"),
+    "fc-drop": step(3, 0, "amber", "Drop", "仅留网址指纹",
+      "无交付的签约、促销或无技术增量的消息到此结束。网址指纹用于后续识别重复线索。",
+      "已过滤的线索", "dropped.json", "URL 规范化与指纹记录", "不进入内容库或简讯"),
+    "fc-researcher": step(2, 1, "teal", "共同事实", "核验事件背景",
+      "回到原文核对时间、事实、单位与预测口径，必要时修正等级。待核验事件留在队列，已核实事件可以进入当期简讯。",
+      "原始消息与来源链接", "bg.md · bulletin.json", "Researcher", "查阅原文，保存来源和摘录"),
+    "fc-brief": step(3, 1, "green", "周期产物", "简讯先行",
+      "当期有合格条目即可成刊。每条展示标题、发布日期与来源、核心摘要、关键细节。有现成的技术摘要或已发布专题时，可一并引用。",
+      "当期核实条目", "日报、周报或月报", "bot_v21.py · issue", "独立发布校验，不等待深研"),
+    "fc-questions": step(1, 1, "blue", "P0 / P1", "六问与技术拆分",
+      "围绕变化、机制、基线、车端价值、限制和验证方式提出六问，合并同义技术点。P1 选一至两项，P0 按实际原理数分工。",
+      "事件背景", "qus.json · branches.json", "Researcher / DeepResearcher", "先划研究范围，章节留给主笔"),
+    "fc-deep": step(0, 1, "blue", "分支研究", "逐项核实机制",
+      "每项核心技术有独立研究员。将工程资料、论文和实测对照到原文，检查每个技术分支是否有直接依据。",
+      "技术问题和检索分工", "sources/ · evidence.json", "DeepResearcher", "原文去重、编号，记录证据边界"),
+    "fc-writer": step(0, 2, "blue", "分支写作", "各写一篇技术稿",
+      "每个技术写手依据本分支证据独立成文，另附核心判断、机制、数字、限制、跨技术依赖和引用。其他分支失败时可保留已完成的文章。",
+      "背景与本项证据包", "tech_report.md · tech_index.json", "技术 Writer", "离线写作，校验引用范围"),
+    "fc-internal": step(1, 2, "green", "P1", "内部稿与摘要",
+      "保留独立技术稿，提炼可追溯的判断，供后续周期简讯复用。P1 默认到此结束，不单独发布长文。",
+      "一至两项技术稿及索引", "summary.json · 内部研究文章", "bot_v21.py · research", "本地归档"),
+    "fc-prewrite": step(0, 3, "blue", "P0 / 指定专题", "主笔规划全篇",
+      "所有技术文章完成后才进入 Pre-write。总主笔先读背景和全部事实索引，确定读者、主线、章节、精读清单、取舍与字数预算。",
+      "bg.md · facts.json", "pre_write.json", "总 Writer · Pre-write", "检查章节预算与技术映射"),
+    "fc-author": step(1, 3, "blue", "主笔创作", "独立写出整稿",
+      "总主笔精读指定技术文章，按系统关系重新组织材料。可以删减、合并和改写，跨技术的共同机制集中解释一次。",
+      "写作计划与选定研究文章", "_review/report.md", "总 Writer", "离线创作，脚本不拼接正文"),
+    "fc-polish": step(2, 3, "blue", "成文之后", "统稿与轻润色",
+      "通读全文后拟定标题、导读、DC 洞察 BOT 研判与 NIO 座舱建议。再做轻量润色，保护数字、图注和引用。",
+      "完整专题正文", "统稿与润色后的待审稿", "synthesize.py · polish.py", "单轮正文改动上限 8%"),
+    "fc-verifier": step(3, 3, "teal", "双审", "静态检查与双审",
+      "静态检查后，通用审稿人核对叙述、图注与引用，领域专家独立复核机制、工程约束和图示。两人审查同一份稿件。",
+      "待审稿与原始证据", "双审结论及问题位置", "verify_lint.py · dual_review.py", "独立审稿，不直接改正文"),
+    "fc-repair": step(2, 2, "amber", "未通过", "定点返修或补搜",
+      "主笔按原句定位修改。若证据不足，只补对应技术分支。每个事件最多定向补搜一次，无新增或仍未通过时保留待审稿。",
+      "审稿意见与证据缺口", "局部修订后重新统稿、双审", "总 Writer / 分支研究员", "仅补搜环节查阅外部资料"),
+    "fc-publisher": step(3, 2, "green", "P0 / 指定专题", "单篇归档与发布",
+      "双审通过后只交付一篇专题。开启发布时在隔离目录构建并检查两种屏宽，校验失败则保留旧站。常规单篇不改四卡或轮播。",
+      "双审通过的专题", "一篇正式报告", "release_v21.py", "可关闭网站发布，仅本地归档"),
   };
 
-  const FLOWCHART_SCENARIOS = {
-    all: {
-      label: "全景视图",
-      desc: "展示从选题、查重、抓原文、两道把关到离线写稿和发布上线的完整分工。",
-      traceOrder: ["fc-user", "fc-master", "fc-planner", "fc-queue", "fc-retriever", "fc-researcher", "fc-gate1", "fc-writer", "fc-polish", "fc-verifier", "fc-queue", "fc-summary", "fc-publisher", "fc-out"],
-      nodes: null,
-      edges: null,
-    },
-    happy: {
-      label: "标准主链路",
-      desc: "选题入队后逐条查重、抓取原文、通过写前把关并离线成稿润色，终审通过后汇总发布。",
-      traceOrder: ["fc-user", "fc-master", "fc-planner", "fc-queue", "fc-retriever", "fc-researcher", "fc-gate1", "fc-writer", "fc-polish", "fc-verifier", "fc-summary", "fc-publisher", "fc-out"],
-      nodes: ["fc-user", "fc-master", "fc-planner", "fc-queue", "fc-retriever", "fc-researcher", "fc-gate1", "fc-writer", "fc-polish", "fc-verifier", "fc-summary", "fc-publisher", "fc-out"],
-      edges: ["e-user-master", "e-master-planner", "e-planner-queue", "e-queue-retriever", "e-retriever-researcher", "e-researcher-gate1", "e-gate1-writer", "e-writer-polish", "e-polish-verifier", "e-verifier-queue", "e-queue-summary", "e-summary-publisher", "e-publisher-out"],
-      tone: "green",
-    },
-    skip: {
-      label: "本地命中跳过",
-      desc: "本地查重发现知识库已有覆盖且无实质新动态，直接跳过抓网和写稿，节省时间与开销。",
-      traceOrder: ["fc-queue", "fc-retriever", "fc-queue"],
-      nodes: ["fc-queue", "fc-retriever"],
-      edges: ["e-queue-retriever", "e-retriever-skip"],
-      tone: "amber",
-    },
-    pre_gate: {
-      label: "写前补采与拦截",
-      desc: "资料太薄时退回定向补采，拿够一手来源再写；如果完全找不到有效原文则直接拦截，绝不硬编。",
-      traceOrder: ["fc-researcher", "fc-gate1", "fc-deep", "fc-gate1", "fc-queue"],
-      nodes: ["fc-researcher", "fc-gate1", "fc-deep", "fc-queue"],
-      edges: ["e-researcher-gate1", "e-gate1-deep", "e-deep-gate1", "e-gate1-reject"],
-      tone: "amber",
-    },
-    verify_loop: {
-      label: "终审退回与补搜",
-      desc: "写完如果发现表述偏差可退回改写；若缺关键参数则追搜一轮再补充，次数受严格上限约束。",
-      traceOrder: ["fc-writer", "fc-polish", "fc-verifier", "fc-hook", "fc-writer", "fc-verifier"],
-      nodes: ["fc-writer", "fc-polish", "fc-verifier", "fc-hook"],
-      edges: ["e-writer-polish", "e-polish-verifier", "e-verifier-rewrite", "e-verifier-hook", "e-hook-writer"],
-      tone: "red",
-    },
-    single: {
-      label: "单主题直通",
-      desc: "针对指定单一主题的调研请求，跳过全赛道选题扫描，直接进入查重、采编、把关并直发入库。",
-      traceOrder: ["fc-user", "fc-master", "fc-retriever", "fc-researcher", "fc-gate1", "fc-writer", "fc-polish", "fc-verifier", "fc-publisher", "fc-out"],
-      nodes: ["fc-user", "fc-master", "fc-retriever", "fc-researcher", "fc-gate1", "fc-writer", "fc-polish", "fc-verifier", "fc-queue", "fc-publisher", "fc-out"],
-      edges: ["e-user-master", "e-master-retriever", "e-retriever-researcher", "e-researcher-gate1", "e-gate1-writer", "e-writer-polish", "e-polish-verifier", "e-verifier-queue", "e-queue-summary", "e-summary-publisher", "e-publisher-out"],
-      tone: "cobalt",
-    },
-  };
-
-  /* ------------------------------------------------------------------------
-     2. 8-STAGE PIPELINE SIMULATOR DATA
-     ------------------------------------------------------------------------ */
-  const PRIO_PROFILES = {
-    P0: {
-      label: "P0 重大发布",
-      caseName: "车联天下 · 单芯片舱驾一体 (AL-A2 / 8797)",
-      angles: "3 视角并行（官网通稿 / 垂媒拆解 / 海外芯片论文）",
-      gateThreshold: "≥3 篇 · ≥2 根域名 · 均值≥600字",
-      brief: "强制产出 _tech_brief.md",
-      loopBudget: "回环预算 ≤ 2 次",
-      targetBadge: "P0 · 深度成稿",
-    },
-    P1: {
-      label: "P1 重点跟踪",
-      caseName: "科大讯飞 · 星火 X2.6-4B 端侧开源模型",
-      angles: "2 视角并行（官方技术源 / 第三方实测）",
-      gateThreshold: "≥2 篇 · ≥2 根域名 · 均值≥600字",
-      brief: "强制产出 _tech_brief.md",
-      loopBudget: "回环预算 ≤ 1 次",
-      targetBadge: "P1 · 重点跟踪",
-    },
-    P2: {
-      label: "P2 轻量速报",
-      caseName: "比亚迪 · 仰望 U7 OTA 升级",
-      angles: "1 视角精简采集（官方或主流核心报道）",
-      gateThreshold: "≥1 篇 · ≥1 根域名",
-      brief: "免导引直写轻量成稿",
-      loopBudget: "回环预算 = 0（直出）",
-      targetBadge: "P2 · 轻量独立成稿",
-    },
-  };
-
-  const PIPELINE_STAGES = [
-    {
-      id: "p1",
-      phase: "Phase 1",
-      title: "规划雷达",
-      skill: "insight-planner",
-      llmPct: 35,
-      scriptPct: 65,
-      badgeKey: "angles",
-      input: "time_anchor + tracks.json（默认启用 4 轨）",
-      action: "并行扫描 4 条赛道（depth:fast, fetch_top_n:0），经 trim_search.py 裁剪与 merge_plan.py 7天窗口实体重合合并去重",
-      output: "<时间窗>_洞察规划.json（含真实日期核验与 P0/P1/P2 定级）",
-      terminals: {
-        P0: `$ python3 merge_plan.py --time-anchor 2026-12 --skip-invalid\n{\n  "time": "2026-12-14",\n  "keywords": ["车联天下", "单芯片舱驾一体", "8797", "AL-A2"],\n  "priority": "P0",\n  "track": "cockpit_tech"\n}`,
-        P1: `$ python3 merge_plan.py --time-anchor 2026-12 --skip-invalid\n{\n  "time": "2026-12-14",\n  "keywords": ["科大讯飞", "星火X2.6", "端侧模型", "后训练"],\n  "priority": "P1",\n  "track": "frontier_ai"\n}`,
-        P2: `$ python3 merge_plan.py --time-anchor 2026-12 --skip-invalid\n{\n  "time": "2026-12-14",\n  "keywords": ["比亚迪", "仰望U7", "OTA"],\n  "priority": "P2",\n  "track": "oem_launch"\n}`,
-      },
-    },
-    {
-      id: "p2a",
-      phase: "Phase 2a",
-      title: "本地去重",
-      skill: "insight-retriever",
-      llmPct: 20,
-      scriptPct: 80,
-      badgeText: "0-Token 预检优先",
-      input: "kb_dir + 单条事件 keywords",
-      action: "local_dedup.py 扫描历史知识库；若命中且经新鲜度判断无实质新进展，直接复用已有报告跳过采集",
-      output: "action: FETCHED_NEW | SKIP_UP_TO_DATE | UPDATED_INCREMENTAL",
-      terminals: {
-        P0: `$ python3 local_dedup.py --kb-dir output --keywords "车联天下 单芯片舱驾一体 8797"\n{\n  "match_status": "NOT_FOUND",\n  "matched_files": [],\n  "decision": "进入 Phase 2b 3视角公网新采集"\n}`,
-        P1: `$ python3 local_dedup.py --kb-dir output --keywords "科大讯飞 星火X2.6"\n{\n  "match_status": "FOUND",\n  "local_latest_date": "2026-11-18",\n  "needs_freshness_check": true,\n  "freshness_result": "has_update=true -> 触发增量更新"\n}`,
-        P2: `$ python3 local_dedup.py --kb-dir output --keywords "比亚迪 仰望U7 OTA"\n{\n  "match_status": "NOT_FOUND",\n  "decision": "进入 Phase 2b 单视角轻量采集"\n}`,
-      },
-    },
-    {
-      id: "p2b",
-      phase: "Phase 2b",
-      title: "分级采集",
-      skill: "public-research",
-      llmPct: 30,
-      scriptPct: 70,
-      badgeKey: "angles",
-      input: "事件关键词 + 优先级视角配置",
-      action: "多视角并行搜索 + fetch_to_md.py (defuddle/trafilatura) L0 本地直抓去噪落盘，正文不进上下文",
-      output: "Doc-01..Doc-NN_*.md + _failures.md（stdout 仅回 ≤400 字元数据）",
-      terminals: {
-        P0: `$ python3 fetch_to_md.py --url https://... --out-dir output/2026-12-15/车联天下\n{\n  "ok": true, "extractor": "defuddle",\n  "body_chars": 3420, "images_count": 3,\n  "path": "Doc-01_2026-12-14_高工单芯片舱驾一体装机量.md"\n}\n# 3 视角共落盘 5 篇文献（3 个独立根域名）`,
-        P1: `$ python3 fetch_to_md.py --url https://... --out-dir output/2026-12-15/星火X2.6\n{\n  "ok": true, "extractor": "trafilatura",\n  "body_chars": 2680, "images_count": 2,\n  "path": "Doc-02_2026-12-14_HuggingFace_Spark_X2.6_4B.md"\n}\n# 2 视角共落盘 4 篇文献（2 个独立根域名）`,
-        P2: `$ python3 fetch_to_md.py --url https://... --out-dir output/2026-12-15/仰望U7_OTA\n{\n  "ok": true, "extractor": "defuddle",\n  "body_chars": 1450, "images_count": 1,\n  "path": "Doc-01_2026-12-14_仰望U7首次大型OTA推送.md"\n}`,
-      },
-    },
-    {
-      id: "p2c",
-      phase: "Phase 2c",
-      title: "证据门禁",
-      skill: "public-deep-research",
-      llmPct: 45,
-      scriptPct: 55,
-      badgeKey: "gateThreshold",
-      input: "事件目录 Doc-XX 清单",
-      action: "check_docs.py 机械去重编号 + 语义深度门禁四态裁决；不足则定向补采；P0/P1 放行前产出 _tech_brief.md 防止写成产品说明书",
-      output: "ALLOW_WRITER / ROUTE_DEEP_RESEARCH / REJECT_NO_VALID_DOCS + _tech_brief.md",
-      terminals: {
-        P0: `$ python3 check_docs.py --dir ... --priority P0 --dedup --assign-doc-ids\n{\n  "sufficient": true, "total_docs": 5, "unique_hosts": 3,\n  "avg_body_chars": 2410, "gate_route": "ALLOW_WRITER"\n}\n-> 生成 _tech_brief.md：命题「单芯片硅上资源争用与 NPU 时间片隔离」`,
-        P1: `$ python3 check_docs.py --dir ... --priority P1 --dedup --assign-doc-ids\n{\n  "sufficient": true, "total_docs": 4, "unique_hosts": 2,\n  "avg_body_chars": 1980, "gate_route": "ALLOW_WRITER"\n}\n-> 生成 _tech_brief.md：命题「架构不变下的后训练纯权重升级路径」`,
-        P2: `$ python3 check_docs.py --dir ... --priority P2 --dedup --assign-doc-ids\n{\n  "sufficient": true, "total_docs": 2, "unique_hosts": 2,\n  "gate_route": "ALLOW_WRITER"\n}\n-> P2 轻量级别：免 _tech_brief.md 直接放行写作`,
-      },
-    },
-    {
-      id: "p3",
-      phase: "Phase 3",
-      title: "溯源写作",
-      skill: "insight-writer",
-      llmPct: 75,
-      scriptPct: 25,
-      badgeKey: "brief",
-      input: "_tech_brief.md + parse_docs.py 索引/分段正文",
-      action: "写手全程禁止联网，经 parse_docs.py Map-Reduce 按需抽读文献片段与已核验配图，撰写克制工程文风报告",
-      output: "reports/<YYYY-MM-DD>/<主题>_report.md（强制 <sup>[Doc-XX]</sup> 引用）",
-      terminals: {
-        P0: `$ python3 parse_docs.py --input-dir ... --brief\n[Writer - 禁止联网] 仅抽读核心段落与图表清单...\n生成：2026-12-14_车联天下_单芯片舱驾一体_report.md\n> 核心判断：省下BOM器件，换回同一硅片上 NPU 时间片与内存带宽争用[Doc-02]。`,
-        P1: `$ python3 parse_docs.py --input-dir ... --index\n[Writer - 禁止联网] 撰写技术演进与参数边界...\n生成：2026-12-14_科大讯飞_星火X2.6_report.md\n> 核心判断：端侧升级动作首次退化为替换权重文件与校准量化参数[Doc-01]。`,
-        P2: `$ python3 parse_docs.py --input-dir ... --index\n[Writer - 禁止联网] 生成精简版独立速报...\n生成：2026-12-14_比亚迪_仰望U7_OTA_report.md`,
-      },
-    },
-    {
-      id: "p3b",
-      phase: "Phase 3b",
-      title: "克制润色",
-      skill: "humanizer-zh",
-      llmPct: 100,
-      scriptPct: 0,
-      badgeText: "≤1 次 · 零事实改动",
-      input: "初稿 _report.md",
-      action: "执行 1 次去 AI 腔与模板化润色，保留全部事实口径、数字边界与 [Doc-XX] 上标引用",
-      output: "润色后 _report.md（准备进入终审）",
-      terminals: {
-        P0: `[humanizer-zh] 清除营销修饰词与空洞过渡句\n- 保留 [Doc-01]..[Doc-05] 上标位置不变\n- 保留「内存带宽与整机功耗未公开」信息边界段落`,
-        P1: `[humanizer-zh] 压缩冗余总结腔，保持工程客观陈述\n- 保留 [Doc-01]..[Doc-04] 上标与下载口径说明`,
-        P2: `[humanizer-zh] 精简语句长度，消除套话，保留全部发布时间与版本号`,
-      },
-    },
-    {
-      id: "p4",
-      phase: "Phase 4",
-      title: "终审闭环",
-      skill: "insight-verifier",
-      llmPct: 45,
-      scriptPct: 55,
-      badgeKey: "loopBudget",
-      input: "_report.md + Doc-XX 原文索引 + loop_count",
-      action: "verify_lint.py 静态格式/幽灵引用检查 + 语义事实核验，输出四态路由（受回环预算与 0 新增饱和熔断约束）",
-      output: "PASS | PASS_WITH_GAPS | REWRITE_ONLY | NEED_MORE_RESEARCH",
-      terminals: {
-        P0: `$ python3 verify_lint.py --report ..._report.md --loop-count 0 --max-loops 2\n{"lint_passed": true, "violations": [], "citations": 14, "source_diversity": 3}\n[Verifier] verdict: "PASS_WITH_GAPS" (边界缺口已在文末客观声明)`,
-        P1: `$ python3 verify_lint.py --report ..._report.md --loop-count 0 --max-loops 1\n{"lint_passed": true, "violations": [], "citations": 9, "source_diversity": 2}\n[Verifier] verdict: "PASS"`,
-        P2: `$ python3 verify_lint.py --report ..._report.md --loop-count 0 --max-loops 0\n{"lint_passed": true, "violations": [], "citations": 3}\n[Verifier] verdict: "PASS" (P2 无回环直接交付)`,
-      },
-    },
-    {
-      id: "p5",
-      phase: "Phase 5",
-      title: "网页发布",
-      skill: "insight-publisher",
-      llmPct: 25,
-      scriptPct: 75,
-      badgeText: "严格写入顺序校验",
-      input: "已通过终审的报告清单 + publish_scope",
-      action: "publish_website.py preflight → merge-manifest →（full 时更新 4 指标卡与深析轮播）→ build-and-verify 全量校验",
-      output: "website/data/*.json + 离线 .js 镜像（ok: true）",
-      terminals: {
-        P0: `$ python3 publish_website.py build-and-verify --scope full --run-date 2026-12-15\n{\n  "ok": true, "totalReports": 18,\n  "metricsCount": 4, "featuredCount": 3, "errors": []\n}`,
-        P1: `$ python3 publish_website.py build-and-verify --scope full --run-date 2026-12-15\n{\n  "ok": true, "featuredMatch": "星火 -> OK", "errors": []\n}`,
-        P2: `$ python3 publish_website.py build-and-verify --scope single --run-date 2026-12-15\n{\n  "ok": true, "mode": "single (仅入归档检索，不覆写首页4卡)", "errors": []\n}`,
-      },
-    },
+  // Keep edges explicit so selection, next-hop buttons and path playback stay consistent.
+  const ROUTE_EDGES = [
+    ["master","planner","M284 74H326","开始检索"],
+    ["planner","queue","M578 74H620","合并线索"],
+    ["queue","drop","M872 74H914","无实质交付"],
+    ["queue","researcher","M747 116V179","保留事件或指定专题"],
+    ["researcher","brief","M872 223H914","周期任务 · P0 至 P2"],
+    ["researcher","questions","M622 223H580","P0、P1 或指定专题"],
+    ["questions","deep","M328 223H286","按技术原理分工"],
+    ["deep","writer","M159 265V328","证据通过检查"],
+    ["writer","internal","M284 372H326","P1 内部归档"],
+    ["writer","prewrite","M159 414V477","P0 或指定专题 · 全部交稿"],
+    ["prewrite","author","M284 521H326","精读后独立成文"],
+    ["author","polish","M578 521H620","通读全文"],
+    ["polish","verifier","M872 521H914","送交双审"],
+    ["verifier","publisher","M1041 479V416","双审通过"],
+    ["verifier","repair","M970 479V447H822V416","退回处理"],
+    ["repair","polish","M690 414V477","返修后复核"],
   ];
+  const edgeId = (a,b) => "e-" + a + "-" + b;
+  ROUTE_EDGES.forEach(([from,to,,label]) => {
+    FLOWCHART_NODES["fc-"+from].hops.push({target:"fc-"+to, label});
+  });
 
-  /* ------------------------------------------------------------------------
-     3. LAB A: L0-L5 ACQUISITION FALLBACK LADDER
-     ------------------------------------------------------------------------ */
+  const discovery = ["master","planner","queue"];
+  const background = [...discovery,"researcher"];
+  const technical = [...background,"questions","deep","writer"];
+  const longForm = [...technical,"prewrite","author","polish","verifier"];
+  function route(desc, steps, tone = "cobalt") {
+    const traceOrder = steps.map(k => "fc-" + k);
+    return { desc, traceOrder, nodes: traceOrder, tone,
+      edges: steps.slice(1).map((k,i) => edgeId(steps[i],k)) };
+  }
+  const FLOWCHART_SCENARIOS = {
+    all: { desc:"全景展示各条分支，播放时沿 P0 专题路径演示。", traceOrder:[...longForm,"publisher"].map(k=>"fc-"+k) },
+    brief: route("P0、P1、P2 核实后都可入刊，深研独立进行。",[...background,"brief"],"green"),
+    P0: route("P0 同时具备简讯资格，图中追踪深度专题的形成过程。",[...longForm,"publisher"]),
+    P1: route("保留内部技术稿和摘要，已核实的背景可以先入刊。",[...technical,"internal"]),
+    P2: route("核实背景后进入简讯，研究到此结束。",[...background,"brief"],"green"),
+    Drop: route("不入内容库，仅记录网址指纹。",[...discovery,"drop"],"amber"),
+    single: route("指定专题经三个视角检索，按 P0 深研，只交付一篇专题。",[...longForm,"publisher"]),
+    review: route("示例演示返修通过的路径。仍未通过时保留待审稿。",["verifier","repair","polish","verifier","publisher"],"amber"),
+  };
+
+  function drawRouteMap() {
+    const map = document.getElementById("bi-route-map");
+    if (!map) return;
+    const palette = {teal:["#00777b","#edfbfa"], blue:["#205caa","#f1f6ff"],
+                     green:["#137343","#eefbf2"], amber:["#a34f12","#fff6e9"]};
+    const lines = ROUTE_EDGES.map(([a,b,d]) =>
+      `<path id="${edgeId(a,b)}" d="${d}" class="bi-fc-edge${b==="repair"||a==="repair"?" bi-fc-edge--dashed":""}" marker-end="url(#fc-arr)"/>`);
+    const tiles = Object.entries(FLOWCHART_NODES).map(([id,n]) => {
+      const [ink,bg] = palette[n.tone];
+      return `<g class="bi-fc-node" data-fc-node="${id}" transform="translate(${34+n.col*294} ${32+n.row*149})"
+        role="button" aria-label="${escapeHtml(n.badge+" "+n.title)}" tabindex="0">
+        <rect class="bi-fc-node-box" width="250" height="84" rx="6" fill="${bg}" stroke="${ink}" stroke-opacity=".52"/>
+        <text x="18" y="29" font-size="15" font-weight="600" fill="${ink}">${escapeHtml(n.badge)}</text>
+        <text x="18" y="60" font-size="21" font-weight="700" fill="#0a1730">${escapeHtml(n.title)}</text>
+      </g>`;
+    });
+    map.innerHTML = [...lines,...tiles].join("");
+  }
+
+  const PRIO_PROFILES = {
+    P0: {label:"P0",caseName:"简讯与独立专题", note:"底层架构升级，分解关键机制并形成专题。"},
+    P1: {label:"P1",caseName:"简讯与内部研究", note:"标准有新要求，优先核验影响最大的测试方法。"},
+    P2: {label:"P2",caseName:"仅周期简讯", note:"确认装机量、统计时段与来源，区分实际值和预测。"},
+    Drop: {label:"Drop",caseName:"仅网址指纹", note:"只有合作意向，未提供可检查的技术交付物。"},
+  };
+  const pipelineStages = () => FLOWCHART_SCENARIOS[activePrio].traceOrder.map(id => FLOWCHART_NODES[id]);
+
   const LADDER_RUNGS = [
     { id: "l0_local", code: "L0-local", label: "fetch_to_md.py + defuddle / trafilatura 本地直抓去噪直落盘" },
     { id: "l0_mcp", code: "L0-MCP", label: "cleanfetch（单次 1–2 URL，4096 字符分段续读至 EOF）" },
@@ -504,15 +197,15 @@
       label: "官网技术博客（静态 HTML）",
       hitIndex: 0,
       stopIndex: -1,
-      tokenCost: "0 Token 落盘（stdout ≤400 字）",
-      note: "90%+ 常规技术博客与新闻页在 L0-local 即命中成功：urllib/curl 拉取后由 defuddle 或 trafilatura 剥离导航/广告噪声，直接写入 Doc-XX_*.md，原文不进入大模型上下文。",
+      tokenCost: "原文保存至本地",
+      note: "示例中的技术博客可直接读取。抓取工具去掉导航与广告后保存原文，研究员按需核对相关段落。",
     },
     waf: {
       label: "JS 空壳或 403 拦截",
       hitIndex: 3,
       stopIndex: -1,
-      tokenCost: "轻量元数据交互（隔离反爬）",
-      note: "L0-local 检测到 body_chars < 500 或 403/JS 空壳后返回 fallback_needed，自动降级经 L0-MCP cleanfetch 试探，仍无正文时调起 Browser MCP（强制 1280×720 视口）渲染提取 DOM 再本地去噪。",
+      tokenCost: "按宿主能力降级",
+      note: "公开页面需要脚本加载时，可在支持浏览器的宿主中读取渲染后的正文。若访问被拒，则记录原因，改查可访问的公开来源。",
     },
     canvas: {
       label: "Canvas / 图片型长文",
@@ -533,257 +226,136 @@
   /* ------------------------------------------------------------------------
      4. LAB B: BOUNDED STATE MACHINES (VERIFIER & PRE-WRITER GATE)
      ------------------------------------------------------------------------ */
+  function state(id, label, path, tone, badge, desc, payload) {
+    return { id, label, pathId: "sm-path-"+path, tone, badge, desc, payload };
+  }
   const STATE_MACHINES = {
     verifier: {
-      title: "Phase 4 · 终审四态路由闭环",
-      guards: ["P0 回环 ≤ 2 次", "P1 回环 ≤ 1 次", "P2 回环 = 0", "0 新增饱和熔断", "verify_lint.py 硬校验"],
+      title: "专题终审 · 同一稿件独立双审",
+      guards: ["静态校验", "通用审稿", "领域专家", "最多一次定向补搜"],
       states: [
-        {
-          id: "PASS",
-          label: "PASS",
-          tone: "green",
-          pathId: "sm-path-pass",
-          badge: "直接交付",
-          desc: "静态 Lint 零违规，关键数字与 [Doc-XX] 溯源完全一致。批量模式自动执行 batch_queue.py mark done 并领取下一条。",
-          payload: `{"verdict": "PASS", "lint_passed": true, "citations": 14, "next": "mark done -> Phase 5"}`,
-        },
-        {
-          id: "PASS_WITH_GAPS",
-          label: "PASS_WITH_GAPS",
-          tone: "green",
-          pathId: "sm-path-pass",
-          badge: "带缺口交付",
-          desc: "核心事实无误但部分参数（如整机功耗/带宽）公网确未公开，或已达回环上限/0 新增饱和熔断。报告文末客观声明信息边界后放行交付。",
-          payload: `{"verdict": "PASS_WITH_GAPS", "gaps": ["8797 内存带宽未公开"], "next": "mark done -> Phase 5"}`,
-        },
-        {
-          id: "REWRITE_ONLY",
-          label: "REWRITE_ONLY",
-          tone: "amber",
-          pathId: "sm-path-rewrite",
-          badge: "定点修订（≤1 次）",
-          desc: "素材充足但成稿存在格式越界、非上标引用或局部表述偏差。携 3–5 条行级 rewrite_instructions 退回写手定点修改，全程限 1 次。",
-          payload: `{"verdict": "REWRITE_ONLY", "rewrite_instructions": ["L42: 补充 <sup>[Doc-03]</sup>", "L68: 去除营销形容词"]}`,
-        },
-        {
-          id: "NEED_MORE_RESEARCH",
-          label: "NEED_MORE_RESEARCH",
-          tone: "red",
-          pathId: "sm-path-research",
-          badge: "定向补搜回环",
-          desc: "存在关键技术缺口且 loop_count < max_loops。携 research_hook（follow_up_queries + exclude_domains + gap_questions）触发增量补搜后再重跑写手与终审；若补搜 0 新增则立即触发饱和熔断。",
-          payload: `{"verdict": "NEED_MORE_RESEARCH", "research_hook": {"follow_up_queries": ["8797 NPU TOPS 内存架构"], "exclude_domains": ["oem.com"]}}`,
-        },
+        state("PASS","通过","pass","green","获批","静态检查通过，两位审稿人均认可文章。核对文件指纹后进入归档与发布。","PASS"),
+        state("PASS_WITH_GAPS","带说明通过","pass","green","明确边界","未披露的内容已经注明，现有证据足以支撑核心判断。把限制保留在文中。","PASS_WITH_GAPS"),
+        state("REWRITE_ONLY","定点返修","rewrite","amber","定位原句","证据充足但表述、图示或逻辑有误。总主笔按问题位置修订，重新统稿、润色并送双审。","REWRITE_ONLY"),
+        state("NEED_MORE_RESEARCH","补充证据","research","amber","限定一个分支","只向有证据缺口的技术分支补搜。有新增时更新相关技术稿、修订整稿并复核。若预算耗尽或没有新证据，保留待审稿。","NEED_MORE_RESEARCH"),
       ],
     },
     pre_gate: {
-      title: "Phase 2c · 写前证据门禁四态",
-      guards: ["P0 (3篇/2域名)", "P1 (2篇/2域名)", "P2 (1篇/1域名)", "均值 ≥600 字", "禁无有效文献空写"],
+      title: "技术分支 · 证据检查示例",
+      guards: ["核对原文", "检查适用范围", "同类参照不能单独作证"],
       states: [
-        {
-          id: "ALLOW_WRITER",
-          label: "ALLOW_WRITER",
-          tone: "green",
-          pathId: "sm-path-pass",
-          badge: "放行成稿",
-          desc: "check_docs.py 机械达标且具有底层机制/独立源技术底料。P0/P1 先生成 _tech_brief.md 提炼核心工程命题，随后进入 Phase 3 写手。",
-          payload: `{"decision": "ALLOW_WRITER", "tech_brief": "_tech_brief.md", "unique_hosts": 3}`,
-        },
-        {
-          id: "ALLOW_WRITER_WITH_GAPS",
-          label: "ALLOW_WRITER_WITH_GAPS",
-          tone: "amber",
-          pathId: "sm-path-rewrite",
-          badge: "带边界放行",
-          desc: "已触及补采上限或公网检索饱和（0 新增），但已有 ≥1 篇有效文献支撑核心事实。带缺口说明放行写作，未获部分记入 _failures.md。",
-          payload: `{"decision": "ALLOW_WRITER_WITH_GAPS", "reason": "补采 0 新增触发饱和保护"}`,
-        },
-        {
-          id: "ROUTE_DEEP_RESEARCH",
-          label: "ROUTE_DEEP_RESEARCH",
-          tone: "red",
-          pathId: "sm-path-research",
-          badge: "拆解补搜",
-          desc: "仅命中单一厂商通稿域名，或缺少底层硬件/协议机制资料。携缺失视角、follow_up_queries 与 exclude_domains 触发多视角补采后重跑门禁。",
-          payload: `{"decision": "ROUTE_DEEP_RESEARCH", "missing_angles": ["芯片/架构底层参数"], "exclude_domains": ["pr.oem.com"]}`,
-        },
-        {
-          id: "REJECT_NO_VALID_DOCS",
-          label: "REJECT_NO_VALID_DOCS",
-          tone: "red",
-          pathId: "sm-path-reject",
-          badge: "拦截 / Pending 接力",
-          desc: "有效文献为 0 或全部跑题，严禁 AI 幻觉空写。若事件尚未召开或暂无信息，自动 mark pending 写入 _pending_watchlist.json 跨日接力。",
-          payload: `{"decision": "REJECT_NO_VALID_DOCS", "action": "mark pending (upcoming/no_valid_info)"}`,
-        },
+        state("direct","有直接证据","pass","green","进入写作","原句和来源吻合，证据包里有适用于该技术的直接依据。写手据此独立成文。","evidence.json → tech_report.md"),
+        state("reuse","已有成果","rewrite","amber","复用文章","任务、证据包和文章内容都与上次的记录一致，直接复用该技术稿及事实索引。","tech_index.json · signature"),
+        state("gap","只有同类参照","research","amber","定向补搜","同类论文可以解释可能的机制，无法证明目标产品的实际实现。只追查缺少的依据。","followup.json"),
+        state("pending","证据仍不足","reject","red","暂停深稿","原文不符、补搜没有新证据或仍缺直接依据时，将研究标为待处理。已核实的事件可照常进入简讯。","research = pending"),
       ],
     },
   };
 
-  /* ------------------------------------------------------------------------
-     5. CONTEXT ISOLATION & DUAL RUNTIME DATA
-     ------------------------------------------------------------------------ */
   const CONTEXT_MODES = {
-    filebus: {
-      label: "文件总线无历史模式（DC Bot 现行）",
-      badge: "上下文安全余量 > 70%",
-      summary: "每个 LLM 节点派发全新零历史会话，只传递磁盘路径与 ≤200 字 JSON 回执；原始网页由脚本直落盘，彻底杜绝全文入上下文与双重计费。",
-      bars: [
-        { name: "单节点会话窗口占用", sys: 10, hist: 0, doc: 12, out: 6, note: "总占用 ~28%（仅 Skill 指令 + 局部抽读段 + Schema 回执）" },
-        { name: "长正文 / 网页去噪开销", sys: 0, hist: 0, doc: 4, out: 0, note: "fetch_to_md.py 零 Token 落盘，stdout 仅回 ≤400 字元数据" },
-      ],
-    },
-    legacy: {
-      label: "传统单对话累计模式（反面教材）",
-      badge: "多轮后极易爆窗 / 失忆",
-      summary: "所有网页全文、搜索摘要、多轮修改历史全部堆积在同一个 chat history 中，每轮重新计费历史 Token，导致本地模型上下文迅速溢出并触发提示词丢失。",
-      bars: [
-        { name: "单节点会话窗口占用", sys: 10, hist: 52, doc: 32, out: 6, note: "总占用 ≥100%（历史对话滚雪球 + 多篇原文全文挤压输出空间）" },
-        { name: "长正文 / 网页去噪开销", sys: 0, hist: 38, doc: 54, out: 0, note: "抓取即塞入上下文并在后续每轮反复双重计费" },
-      ],
-    },
+    filebus: {badge:"按技术分支", rows:[
+      ["读背景","bg.md","确认本次交付和产品范围。"],
+      ["读证据","evidence.json","核对机制、原文、适用范围和未知项。"],
+      ["交付文章与索引","tech_report.md · tech_index.json","说明工程取舍，把关键结论和依赖关系交给总主笔。"],
+    ],summary:"每项技术独立写作，写手不需要把其他分支的原文全部读入同一会话。"},
+    chief: {badge:"按全文主线", rows:[
+      ["先看全局","bg.md · facts.json","对照各技术判断，标出重叠和相互制约的部分。"],
+      ["规划章节","pre_write.json","给每章分配字数，决定哪些文章需要精读。"],
+      ["独立创作","_review/report.md","取舍、重写并通读全文，再完成标题、导读、研判和建议。"],
+    ],summary:"一项技术可以服务多章，多项技术也可以放在同一章。主笔按读者需要决定详略。"},
   };
 
   const RUNTIMES = {
-    local_llm: {
-      name: "本地部署大模型适配",
-      entry: "OpenAI 兼容协议适配器",
-      badge: "私有化部署 · 零外部重依赖",
-      desc: "同一套确定性状态机与工具脚本无需改动代码，即可适配企业内网私有化部署的本地大模型服务，依托无历史短会话、结构化输出校验与上下文自动瘦身稳定运行。",
-      specs: [
-        { k: "接入协议", v: "OpenAI 兼容 Chat / Tool API" },
-        { k: "推理引擎兼容", v: "主流本地推理服务框架" },
-        { k: "会话隔离机制", v: "无历史短会话 + 自动瘦身保护" },
-        { k: "结构化契约", v: "工具调用 + 9 类 Schema 强校验" },
-        { k: "异常容错", v: "自动重试与队列断点续跑" },
-        { k: "状态机复用", v: "100% 零改动复用核心流水线" },
-      ],
-    },
-    antigravity: {
-      name: "云端 / 宿主 Agent 运行时",
-      entry: "run_workflow(tech_insight_pipeline.py)",
-      badge: "宿主原生 agent / parallel / pipeline",
-      desc: "在宿主 Agent 环境中通过 run_workflow 注入并发与流水线原语，支持挂接 Browser MCP（L2/L3 渲染与视觉转录）完成强动态页面兜底采集。",
-      specs: [
-        { k: "调度原语", v: "agent / parallel / pipeline" },
-        { k: "模型档位路由", v: "按节点复杂度弹性调度" },
-        { k: "浏览器兜底能力", v: "L2 DOM + L3 1280×720 截图" },
-        { k: "搜索 MCP 接口", v: "websearch-mcp-cli (2024-11-05)" },
-        { k: "上下文隔离策略", v: "文件总线 + 按需分段抽读" },
-        { k: "状态机代码复用", v: "100% 同一份 pipeline 源码" },
-      ],
-    },
+    local_llm: {entry:"local_qwen_runner.py", badge:"本地模型",
+      desc:"通过兼容 OpenAI 的接口调用模型。工具输出按需分页，优先保留任务要求和最近一轮完整的工具结果。",
+      specs:[
+        {k:"默认模型并发",v:"2 路，可配置"},{k:"上下文计量",v:"本地分词器或字节估算"},
+        {k:"用量记录",v:"优先使用接口返回的 usage"},{k:"独立技术写手",v:"只读资料，限定输出文件"},
+      ]},
+    antigravity: {entry:"tech_insight_pipeline.py",badge:"宿主调度",
+      desc:"有原生工作流能力的宿主直接执行入口。其他宿主通过文件收发任务与回执。两种方式共用分级、调度、双审和发布规则。",
+      specs:[
+        {k:"默认工作流",v:"bot_v21.py"},{k:"文件调度",v:"dispatch_v21.py"},
+        {k:"事件状态",v:"state.json"},{k:"阶段记录",v:"performance.jsonl"},
+      ]},
   };
 
-  const ZERO_TOKEN_SCRIPTS = [
-    { name: "trim_search.py", phase: "plan", tag: "规划", desc: "裁剪搜索摘要、URL 去重，并对日期执行 url/body/struct 纠偏标注。" },
-    { name: "merge_plan.py", phase: "plan", tag: "规划", desc: "合并 N 轨扫描结果，7 天内 ≥2 个核心实体词重合自动归并排序。" },
-    { name: "local_dedup.py", phase: "queue", tag: "检索队列", desc: "预检本地知识库已有文献与成稿，判定 FOUND 与新鲜度核查需求。" },
-    { name: "batch_queue.py", phase: "queue", tag: "检索队列", desc: "9 子命令驱动磁盘队列与跨日 Pending 观察池（TTL 14 天，最多 5 次）。" },
-    { name: "fetch_to_md.py", phase: "fetch", tag: "采集门禁", desc: "L0 本地直抓 + defuddle/trafilatura 去噪落盘，stdout 仅回 ≤400 字。" },
-    { name: "normalize_md_images.py", phase: "fetch", tag: "采集门禁", desc: "图片相对路径绝对化、剔除头像/图标等噪声图并统一引用格式。" },
-    { name: "check_docs.py", phase: "fetch", tag: "采集门禁", desc: "URL 去重、Doc-XX 编号归一化，按 P0/P1/P2 门槛校验篇数与域名多样性。" },
-    { name: "parse_docs.py", phase: "write", tag: "写作终审", desc: "Map-Reduce 解析文献索引、配图清单、失败列表与限长分段正文。" },
-    { name: "verify_lint.py", phase: "write", tag: "写作终审", desc: "检查幽灵引用、标题深度、营销黑名单词、提示词泄露与未核验图片。" },
-    { name: "publish_website.py", phase: "publish", tag: "发布构建", desc: "preflight / merge-manifest / build-and-verify 三段式网站接口强校验。" },
-    { name: "build.py", phase: "publish", tag: "发布构建", desc: "递归扫描 reports/ 生成 reports.json 与全部离线 .js 镜像。" },
-  ];
+  const SCRIPT_INDEX = [
+    ["tech_insight_pipeline.py","plan","入口","解析任务，选择工作流版本，保留手动深析入口。"],
+    ["dispatch_v21.py","plan","调度","向独立代理派发任务并校验返回的结构化结果。"],
+    ["bot_v21.py","queue","事件池","合并事件、核实背景、分支调研，分开记录简讯、深研与发布进度。"],
+    ["local_qwen_runner.py","queue","本地模型","限制模型并发，记录用量并控制上下文。"],
+    ["fetch_to_md.py","fetch","原文","抓取、去噪并保存原文，供研究员核对证据。"],
+    ["render_diagram.py","write","图表","按结构化规格生成可复查的 SVG 技术图。"],
+    ["synthesize.py","write","统稿","将通读后拟定的标题、导读和研判放入成稿。"],
+    ["polish.py","write","润色","检查修改范围，保护引用、数字和导读。"],
+    ["verify_lint.py","write","静态检查","检查引用、图表、层级与格式问题。"],
+    ["dual_review.py","write","双审","核对专家引用、稿件指纹，合并两份审稿结论。"],
+    ["release_v21.py","publish","发布","隔离构建，仅提交获准变动的文件，写入异常时回滚。"],
+    ["publish_website.py","publish","校验","校验数据接口、跳转目标和离线镜像。"],
+    ["preview_v21.cjs","publish","页面","检查桌面与窄屏的阅读页面。"],
+    ["build.py","publish","索引","生成网站报告索引和离线 JS 文件。"],
+  ].map(([name,phase,tag,desc]) => ({name,phase,tag,desc}));
 
-  /* ------------------------------------------------------------------------
-     6. 6-TRACK RADAR & DATA INTERFACES
-     ------------------------------------------------------------------------ */
   const TRACKS_RADAR = [
     {
-      id: "auto_show",
-      name: "车展与大型峰会",
-      enabled: true,
-      maxItems: 10,
-      query: "{ym} 汽车 车展 智能座舱 盘点",
-      focus: "A级车展、CES / MWC 及生态大会中的座舱新发布与重磅原型。",
+        "id": "auto_show",
+        "name": "车展与大型峰会",
+        "query": "{ym} 汽车 车展 智能座舱 盘点",
+        "english": "{ym} auto show digital cockpit infotainment announcements",
+        "focus": "A级车展、CES/MWC及生态大会中的座舱新发布"
     },
     {
-      id: "oem_launch",
-      name: "友商新车与科技日发布",
-      enabled: true,
-      maxItems: 10,
-      query: "{ym} 车企 发布会 AI座舱 新车",
-      focus: "主流车企新车发布、科技日及座舱 OS 大版本 OTA 迭代。",
+        "id": "oem_launch",
+        "name": "友商新车与科技日发布",
+        "query": "{ym} 车企 发布会 AI座舱 新车",
+        "english": "{ym} automaker new vehicle in-car AI assistant infotainment launch",
+        "focus": "主流车企新车发布、科技日及座舱OS重大迭代"
     },
     {
-      id: "cockpit_tech",
-      name: "座舱芯片与端侧大模型",
-      enabled: true,
-      maxItems: 10,
-      query: "{ym} 座舱芯片 端侧大模型 AI Agent",
-      focus: "8397 / 8797 / 天玑等座舱 SoC、单芯片舱驾一体、车载 Agent 与主动感知。",
+        "id": "cockpit_tech",
+        "name": "座舱芯片与端侧大模型",
+        "query": "{ym} 座舱芯片 端侧大模型 AI Agent",
+        "english": "{ym} automotive cockpit SoC on-device AI technical report",
+        "focus": "8397/8797/天玑等座舱SoC、车载Agent、主动感知及创新硬件"
     },
     {
-      id: "frontier_ai",
-      name: "跨界大模型与 OS Agent",
-      enabled: true,
-      maxItems: 10,
-      query: "{ym} 大模型 发布 多模态 端侧 Agent",
-      focus: "可迁移至智能座舱的端侧 MoE、多模态语音及系统级 Agent。",
+        "id": "frontier_ai",
+        "name": "跨界大模型与OS Agent",
+        "query": "{ym} 大模型 发布 多模态 端侧 Agent",
+        "english": "{ym} on-device multimodal agent model release research paper",
+        "focus": "可迁移至智能座舱的端侧MoE、多模态语音及系统级Agent"
     },
     {
-      id: "policy_standard",
-      name: "汽车 AI 法规与行业标准",
-      enabled: false,
-      maxItems: 6,
-      query: "{ym} 智能网联汽车 标准 法规 座舱",
-      focus: "隐私合规、测评体系与准入标准动态（按需启用）。",
+        "id": "policy_standard",
+        "name": "汽车AI法规与行业标准",
+        "query": "{ym} 智能网联汽车 标准 法规 座舱",
+        "english": "{ym} automotive in-vehicle AI regulations standards",
+        "focus": "隐私合规、测评体系与准入标准动态"
     },
     {
-      id: "supply_chain",
-      name: "Tier1 与生态合作动态",
-      enabled: false,
-      maxItems: 6,
-      query: "{ym} 智能座舱 Tier1 生态 合作 定点",
-      focus: "芯片 / 座舱 OS / 服务生态定点与战略合作（按需启用）。",
-    },
-  ];
+        "id": "supply_chain",
+        "name": "Tier1与生态合作动态",
+        "query": "{ym} 智能座舱 Tier1 生态 合作 定点",
+        "english": "{ym} automotive Tier 1 digital cockpit partnership design win",
+        "focus": "芯片/座舱OS/服务生态定点与战略合作"
+    }
+];
 
   function buildInterfacesData() {
-    const liveMetrics =
-      window.__DC_DAILY_METRICS__ && Array.isArray(window.__DC_DAILY_METRICS__.items) && window.__DC_DAILY_METRICS__.items.length
-        ? window.__DC_DAILY_METRICS__
-        : {
-            date: "2026-12-15",
-            sourceReport: "reports/2026-12-15/2026-12-15_技术洞察日报.md",
-            items: [
-              { value: "97.58万", label: "1—10月中国市场前装单芯片舱驾一体装机量", sub: "同比 +2092.27% · 高工口径", reportMatch: "车联天下", motif: "ring" },
-              { value: "1001万", label: "星火 X2.5 / X2.6 端侧开源模型累计下载量", sub: "59.2% 来自社区衍生仓库", reportMatch: "星火", motif: "grid" },
-              { value: "42.91%", label: "车联天下单芯片舱驾一体市场份额居首", sub: "8775 已量产 · 8797 定点在途", reportMatch: "车联天下", motif: "bars" },
-              { value: "200万+", label: "华为鸿蒙座舱累计搭载量（26 品牌超 60 款车）", sub: "HarmonySpace 6 / MoLA 2.5", reportMatch: "HarmonySpace", motif: "frame" },
-            ],
-          };
-
-    const liveFeatured =
-      window.__DC_FEATURED__ && Array.isArray(window.__DC_FEATURED__.items) && window.__DC_FEATURED__.items.length
-        ? window.__DC_FEATURED__
-        : {
-            updatedAt: "2026-12-15",
-            items: [
-              {
-                num: "01",
-                brand: "AL-A2 / 8797",
-                tab: "舱驾一体",
-                match: "车联天下",
-                meta: "芯片与舱驾 · 2026-12-15 · 5 篇文献溯源",
-                quote: "单芯片舱驾一体省下的是 BOM 与器件，换回的是同一片硅上座舱渲染、舱内感知、智驾推理与常驻 VLM 对 NPU 时间片和内存带宽的争用。",
-                gap: "缺口：8775/8797 内存带宽、整机功耗与 VLM 量化精度未公开",
-              },
-            ],
-          };
+    const metrics = window.__DC_DAILY_METRICS__;
+    const featured = window.__DC_FEATURED__;
+    const liveMetrics = Array.isArray(metrics?.items) && metrics.items.length === 4 ? metrics : { items: [] };
+    const liveFeatured = Array.isArray(featured?.items) ? featured : { items: [] };
 
     return {
       daily_metrics: {
         id: "daily_metrics",
         filename: "website/data/daily_metrics.json",
-        scope: "仅 scope=full 更新",
-        desc: "驱动首页 4 张关键数字卡。value ≤8 字符，motif 依次使用 ring / grid / bars / frame 互不重复，reportMatch 必须精确命中目标报告。",
+        scope: "周期稿 · scope=full",
+        desc: "只从当期已收录事件中选择可溯源的实绩数据，优先 P0、P1，缺额由 P2 补足。仍不足四项时保留上期四卡和原日期。无完整历史数据时隐藏数字区。",
         json: JSON.stringify(liveMetrics, null, 2),
-        previewHtml: `
+        previewHtml: !liveMetrics.items.length ? "<p>暂无完整的四项数字。</p>" : `
           <div class="bi-mini-cards">
             ${liveMetrics.items
               .slice(0, 4)
@@ -802,10 +374,10 @@
       featured_deep_dives: {
         id: "featured_deep_dives",
         filename: "website/data/featured_deep_dives.json",
-        scope: "仅 scope=full 更新",
-        desc: "驱动首页全幅深黑「重点深析」轮播（精选 2–4 篇 P0/P1）。每条包含核心工程判断引用语（45–85 字）与客观未公开信息缺口。",
+        scope: "仅 scope=featured 更新",
+        desc: "仅在明确指定重点深析时更新轮播。周期简讯和普通专题发布都不自动置顶。卡片链接指向指定文章，并摘录研判和信息缺口。",
         json: JSON.stringify(liveFeatured, null, 2),
-        previewHtml: `
+        previewHtml: !liveFeatured.items.length ? "<p>暂无指定的重点深析。</p>" : `
           <div style="background:#0b1429;color:#fff;padding:18px;border:1px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:10px;">
             <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;color:#6ae6e6;">
               <span>${escapeHtml(liveFeatured.items[0]?.num || "01")} · ${escapeHtml(liveFeatured.items[0]?.brand || "")}</span>
@@ -819,8 +391,8 @@
       reports_manifest: {
         id: "reports_manifest",
         filename: "website/data/reports_manifest.json",
-        scope: "single & full 安全合并",
-        desc: "当自动分类落入默认 daily 或自动摘要不够精炼时补充覆盖字段。必须经 publish_website.py merge-manifest 合并，严禁整文件覆写。",
+        scope: "发布清单",
+        desc: "构建时读取报告的分类、摘要和发布日期。以下示例展示如何保留报告原文并修正展示字段。",
         json: JSON.stringify(
           {
             overrides: {
@@ -838,7 +410,7 @@
           <div style="border:1px solid var(--bi-line);background:var(--bi-surface);padding:16px;display:flex;flex-direction:column;gap:10px;">
             <div style="font-family:var(--font-mono);font-size:11px;color:var(--bi-cobalt);">VALID TRACK ENUM</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;">
-              ${["daily · 日报汇总", "soc · 芯片与舱驾", "ai · 端侧与大模型", "os · OS与中间件", "oem · 整车与OTA", "health · 车载健康"]
+              ${["daily · 周期简讯", "soc · 芯片与舱驾", "ai · 端侧与大模型", "os · OS与中间件", "oem · 整车与OTA", "health · 车载健康"]
                 .map((t) => `<span class="bi-mono-tag">${escapeHtml(t)}</span>`)
                 .join("")}
             </div>
@@ -917,6 +489,7 @@
     const layerPanel = document.getElementById("bi-arch-layers-panel");
     document.querySelectorAll("[data-arch-view]").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.archView === activeArchView);
+      btn.setAttribute("aria-pressed", String(btn.dataset.archView === activeArchView));
     });
     if (fcPanel) fcPanel.hidden = activeArchView !== "flowchart";
     if (layerPanel) layerPanel.hidden = activeArchView !== "layers";
@@ -929,6 +502,7 @@
 
     document.querySelectorAll("[data-fc-scenario]").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.fcScenario === activeFcScenario);
+      btn.setAttribute("aria-pressed", String(btn.dataset.fcScenario === activeFcScenario));
     });
     if (scDesc) scDesc.textContent = sc.desc;
 
@@ -938,13 +512,21 @@
       const inScenario = !sc.nodes || sc.nodes.includes(id);
       el.classList.toggle("is-dimmed", !inScenario);
       el.classList.toggle("is-selected", id === activeFcNode);
+      el.setAttribute("aria-pressed", String(id === activeFcNode));
+      if (id === activeFcNode) {
+        const svg = document.getElementById("bi-fc-svg");
+        const wrap = svg.parentElement;
+        const center = 159 + 294 * FLOWCHART_NODES[id].col;
+        wrap.scrollLeft = Math.max(0, center * svg.clientWidth / 1200 - wrap.clientWidth / 2);
+      }
       el.classList.toggle("is-traced", isFcTracing && sc.traceOrder[fcTraceIdx] === id);
     });
 
-    // Highlight / dim SVG edges & edge labels
+    // Highlight connections on the selected route.
     document.querySelectorAll("#bi-fc-svg .bi-fc-edge").forEach((el) => {
       const id = el.id;
       const inScenario = sc.edges && sc.edges.includes(id);
+      el.setAttribute("marker-end", inScenario ? "url(#fc-arr-active)" : "url(#fc-arr)");
       el.classList.remove("is-dimmed", "is-active", "is-active-green", "is-active-amber", "is-active-red");
       if (sc.edges) {
         if (inScenario) {
@@ -954,11 +536,6 @@
           el.classList.add("is-dimmed");
         }
       }
-    });
-
-    document.querySelectorAll("#bi-fc-svg .bi-fc-edge-lbl").forEach((el) => {
-      const targetEdge = el.dataset.forEdge;
-      el.classList.toggle("is-dimmed", Boolean(sc.edges && !sc.edges.includes(targetEdge)));
     });
 
     // Render Node Inspector
@@ -983,7 +560,7 @@
         </div>
       </div>
       <div class="bi-fc-insp-col">
-        <div class="bi-fc-insp-label">下一步流向 · 点击跳转节点</div>
+        <div class="bi-fc-insp-label">可选去向 · 点击查看下一步</div>
         ${
           node.hops.length
             ? `<div class="bi-fc-hops">
@@ -997,7 +574,7 @@
                   )
                   .join("")}
               </div>`
-            : `<p class="bi-inspector-role" style="margin:0;font-size:13px;">已到达流程终点，报告与门户页面已同步完成。</p>`
+            : `<p class="bi-inspector-role" style="margin:0;font-size:13px;">此分支已结束。</p>`
         }
       </div>
     `;
@@ -1006,6 +583,7 @@
       btn.addEventListener("click", () => {
         stopFlowTrace();
         activeFcNode = btn.dataset.fcJump;
+        if (!FLOWCHART_SCENARIOS[activeFcScenario].traceOrder.includes(activeFcNode)) activeFcScenario = "all";
         renderFlowchart();
       });
     });
@@ -1103,70 +681,50 @@
   }
 
   function renderPipeline() {
-    const trackEl = document.getElementById("bi-pipeline-track");
-    const stageCard = document.getElementById("bi-stage-card");
-    const termTitle = document.getElementById("bi-terminal-title");
-    const termBody = document.getElementById("bi-terminal-body");
-    const caseBadge = document.getElementById("bi-pipe-case-badge");
-    if (!trackEl || !stageCard || !termBody) return;
-
+    const track = document.getElementById("bi-pipeline-track");
+    document.querySelectorAll("[data-prio]").forEach(btn => {
+      const selected = btn.dataset.prio === activePrio;
+      btn.classList.toggle("is-active", selected);
+      btn.setAttribute("aria-pressed", String(selected));
+    });
+    const stages = pipelineStages();
     const prio = PRIO_PROFILES[activePrio];
-    if (caseBadge) caseBadge.textContent = `${prio.label} · ${prio.caseName}`;
-
-    trackEl.innerHTML = PIPELINE_STAGES.map((st, idx) => {
-      const badge = st.badgeKey ? prio[st.badgeKey] : st.badgeText;
+    const cur = stages[activeStageIdx];
+    document.getElementById("bi-pipe-case-badge").textContent = prio.label + " · " + prio.caseName;
+    track.innerHTML = stages.map((st, idx) => {
       const cls = idx === activeStageIdx ? "is-active" : idx < activeStageIdx ? "is-visited" : "";
-      return `
-        <button type="button" class="bi-pipe-node ${cls}" data-stage-idx="${idx}">
-          <div class="bi-pipe-top">
-            <span>${escapeHtml(st.phase)}</span>
-            <span>${idx < activeStageIdx ? "✓" : idx === activeStageIdx ? "●" : "○"}</span>
-          </div>
-          <div class="bi-pipe-title">${escapeHtml(st.title)}</div>
-          <div class="bi-pipe-skill">${escapeHtml(st.skill)}</div>
-          <span class="bi-pipe-badge">${escapeHtml(badge)}</span>
-        </button>
-      `;
+      return `<button type="button" class="bi-pipe-node ${cls}" data-stage-idx="${idx}" aria-pressed="${idx === activeStageIdx}">
+        <span class="bi-pipe-top"><span>${String(idx+1).padStart(2,"0")}</span><span>${idx < activeStageIdx ? "✓" : idx === activeStageIdx ? "●" : "○"}</span></span>
+        <span class="bi-pipe-title">${escapeHtml(st.title)}</span>
+        <span class="bi-pipe-badge">${escapeHtml(st.badge)}</span>
+      </button>`;
     }).join("");
-
-    trackEl.querySelectorAll("[data-stage-idx]").forEach((btn) => {
+    track.querySelectorAll("[data-stage-idx]").forEach((btn) => {
       btn.addEventListener("click", () => {
         stopPipePlay();
         activeStageIdx = Number(btn.dataset.stageIdx);
         renderPipeline();
+        track.children[activeStageIdx].focus({preventScroll:true});
       });
     });
-
-    const cur = PIPELINE_STAGES[activeStageIdx];
-    const activeBadge = cur.badgeKey ? prio[cur.badgeKey] : cur.badgeText;
-
-    stageCard.innerHTML = `
+    const active = track.children[activeStageIdx];
+    const rail = track.parentElement;
+    rail.scrollLeft = Math.max(0, active.offsetLeft + active.offsetWidth/2 - rail.clientWidth/2);
+    document.getElementById("bi-stage-card").innerHTML = `
       <div class="bi-stage-head">
-        <div>
-          <span class="bi-mono-tag bi-mono-tag--cobalt">${escapeHtml(cur.phase)} · ${escapeHtml(cur.skill)}</span>
-          <h3 class="bi-stage-name" style="margin-top:8px;">${escapeHtml(cur.title)}</h3>
-        </div>
-        <span class="bi-mono-tag bi-mono-tag--dark">${escapeHtml(activeBadge)}</span>
-      </div>
-      <div class="bi-ratio-wrap">
-        <div class="bi-ratio-labels">
-          <span>LLM 认知判断 ${cur.llmPct}%</span>
-          <span>零 Token 脚本确定性 ${cur.scriptPct}%</span>
-        </div>
-        <div class="bi-ratio-bar">
-          <div class="bi-ratio-llm" style="width:${cur.llmPct}%"></div>
-          <div class="bi-ratio-script" style="width:${cur.scriptPct}%"></div>
-        </div>
+        <div><span class="bi-mono-tag bi-mono-tag--cobalt">${activeStageIdx+1} / ${stages.length} · ${escapeHtml(cur.badge)}</span>
+        <h3 class="bi-stage-name" style="margin-top:8px;">${escapeHtml(cur.title)}</h3></div>
       </div>
       <div class="bi-io-list">
         <div class="bi-io-row"><span class="bi-io-key">输入</span><span>${escapeHtml(cur.input)}</span></div>
-        <div class="bi-io-row"><span class="bi-io-key">动作</span><span>${escapeHtml(cur.action)}</span></div>
+        <div class="bi-io-row"><span class="bi-io-key">动作</span><span>${escapeHtml(cur.summary)}</span></div>
         <div class="bi-io-row"><span class="bi-io-key">输出</span><span>${escapeHtml(cur.output)}</span></div>
-      </div>
-    `;
-
-    if (termTitle) termTitle.textContent = `FILE-BUS TRACE · ${cur.phase} (${activePrio})`;
-    termBody.textContent = cur.terminals[activePrio];
+      </div>`;
+    document.getElementById("bi-terminal-title").textContent = "处理示例 · " + prio.label;
+    document.getElementById("bi-terminal-body").textContent = [
+      prio.note, "", "当前步骤   " + cur.title, "执行角色   " + cur.scripts, "处理规则   " + cur.network,
+      "", "本步输出   " + cur.output, "最终去向   " + prio.caseName,
+    ].join("\n");
   }
 
   function stopPipePlay() {
@@ -1194,7 +752,7 @@
       playBtn.classList.add("is-active");
     }
     pipeTimer = setInterval(() => {
-      activeStageIdx = (activeStageIdx + 1) % PIPELINE_STAGES.length;
+      activeStageIdx = (activeStageIdx + 1) % pipelineStages().length;
       renderPipeline();
     }, 2400);
   }
@@ -1319,17 +877,17 @@
     const nodeBack = document.getElementById("sm-node-back-label");
     const nodeFail = document.getElementById("sm-node-fail-label");
     if (activeSmMode === "verifier") {
-      if (nodeMain) nodeMain.textContent = "Verifier 终审";
+      if (nodeMain) nodeMain.textContent = "独立双审";
       if (nodePass) nodePass.textContent = "PASS / GAPS";
       if (nodeMid) nodeMid.textContent = "Writer 修订";
       if (nodeBack) nodeBack.textContent = "增量补搜";
-      if (nodeFail) nodeFail.textContent = "熔断声明缺口";
+      if (nodeFail) nodeFail.textContent = "留待复核";
     } else {
-      if (nodeMain) nodeMain.textContent = "Pre-Writer 门禁";
-      if (nodePass) nodePass.textContent = "ALLOW_WRITER";
-      if (nodeMid) nodeMid.textContent = "_tech_brief";
-      if (nodeBack) nodeBack.textContent = "多视角补采";
-      if (nodeFail) nodeFail.textContent = "Pending 接力";
+      if (nodeMain) nodeMain.textContent = "分支证据检查";
+      if (nodePass) nodePass.textContent = "交给技术写手";
+      if (nodeMid) nodeMid.textContent = "复用已有稿件";
+      if (nodeBack) nodeBack.textContent = "定向补搜";
+      if (nodeFail) nodeFail.textContent = "保留进度";
     }
 
     // Highlight SVG path
@@ -1369,24 +927,9 @@
     if (badgeEl) badgeEl.textContent = mode.badge;
     if (descEl) descEl.textContent = mode.summary;
 
-    barsEl.innerHTML = mode.bars
-      .map(
-        (b) => `
-      <div class="bi-ctx-row">
-        <div class="bi-ctx-row-head">
-          <span>${escapeHtml(b.name)}</span>
-          <span>${escapeHtml(b.note)}</span>
-        </div>
-        <div class="bi-ctx-track">
-          <div class="bi-ctx-seg bi-ctx-seg--sys" style="width:${b.sys}%" title="System / Skill 契约"></div>
-          <div class="bi-ctx-seg bi-ctx-seg--hist" style="width:${b.hist}%" title="历史累计对话"></div>
-          <div class="bi-ctx-seg bi-ctx-seg--doc" style="width:${b.doc}%" title="局部文献输入"></div>
-          <div class="bi-ctx-seg bi-ctx-seg--out" style="width:${b.out}%" title="紧凑 JSON 输出"></div>
-        </div>
-      </div>
-    `
-      )
-      .join("");
+    barsEl.innerHTML = mode.rows.map(([label, file, note]) => `
+      <div class="bi-reading-row"><strong>${escapeHtml(label)}</strong><code>${escapeHtml(file)}</code>
+      <p>${escapeHtml(note)}</p></div>`).join("");
   }
 
   function renderRuntimePanel() {
@@ -1429,8 +972,8 @@
 
     const filtered =
       activeScriptFilter === "all"
-        ? ZERO_TOKEN_SCRIPTS
-        : ZERO_TOKEN_SCRIPTS.filter((s) => s.phase === activeScriptFilter);
+        ? SCRIPT_INDEX
+        : SCRIPT_INDEX.filter((s) => s.phase === activeScriptFilter);
 
     grid.innerHTML = filtered
       .map(
@@ -1454,17 +997,17 @@
     grid.innerHTML = TRACKS_RADAR.map((t) => {
       const selected = t.id === activeTrackId;
       return `
-        <button type="button" class="bi-track-card ${selected ? "is-selected" : ""} ${!t.enabled ? "is-standby" : ""}" data-radar-track="${t.id}">
+        <button type="button" class="bi-track-card ${selected ? "is-selected" : ""} " aria-pressed="${selected}" data-radar-track="${t.id}">
           <div class="bi-track-head">
             <span class="bi-track-status">
-              <span class="bi-pulse-dot ${t.enabled ? "bi-pulse-dot--emerald" : ""}" style="${!t.enabled ? "background:#9ca3af;animation:none;" : ""}"></span>
-              ${t.enabled ? "默认启用" : "按需启用"}
+              <span class="bi-pulse-dot bi-pulse-dot--emerald"></span>
+              周期检索
             </span>
-            <span class="bi-mono-tag">max ${t.maxItems}</span>
+            <span class="bi-mono-tag">中 / EN</span>
           </div>
           <div class="bi-track-name">${escapeHtml(t.name)}</div>
           <p class="bi-track-focus">${escapeHtml(t.focus)}</p>
-          <div class="bi-track-query">${escapeHtml(t.query)}</div>
+          <div class="bi-track-query">${escapeHtml(t.query)}${selected ? "<br />" + escapeHtml(t.english) : ""}</div>
         </button>
       `;
     }).join("");
@@ -1473,6 +1016,7 @@
       btn.addEventListener("click", () => {
         activeTrackId = btn.dataset.radarTrack;
         renderTracksRadar();
+        grid.querySelector(".is-selected")?.focus({preventScroll:true});
       });
     });
   }
@@ -1581,6 +1125,27 @@
     if (initialized) return;
     initialized = true;
 
+    drawRouteMap();
+    document.querySelectorAll("[data-svg-layer], [data-fc-node]").forEach(node => {
+      node.setAttribute("tabindex","0");
+      node.setAttribute("role","button");
+      node.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          node.dispatchEvent(new MouseEvent("click", {bubbles:true}));
+        }
+      });
+    });
+    document.getElementById("bi-release-route")?.addEventListener("click", () => {
+      stopFlowTrace();
+      activeArchView = "flowchart";
+      activeFcScenario = "all";
+      activeFcNode = "fc-master";
+      renderArchViewMode();
+      renderFlowchart();
+      document.getElementById("bi-arch").scrollIntoView({behavior:"smooth",block:"start"});
+    });
+
     // Header anchor smooth scroll
     document.querySelectorAll("[data-bi-nav]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1589,19 +1154,13 @@
       });
     });
 
-    // Hero schematic SVG clickable nodes -> jump to flowchart / corresponding node
-    const SVG_TO_FC_MAP = {
-      presentation: "fc-publisher",
-      orchestration: "fc-master",
-      skills: "fc-planner",
-      scripts: "fc-verifier",
-      acquisition: "fc-researcher",
-      databus: "fc-queue",
-    };
+    // Hero schematic opens the matching architecture layer.
     document.querySelectorAll("[data-svg-layer]").forEach((node) => {
       node.addEventListener("click", () => {
         activeLayerId = node.dataset.svgLayer;
-        activeFcNode = SVG_TO_FC_MAP[node.dataset.svgLayer] || "fc-master";
+        stopFlowTrace();
+        activeArchView = "layers";
+        renderArchViewMode();
         activeLayerFilter = "all";
         document.querySelectorAll("[data-layer-filter]").forEach((b) => {
           b.classList.toggle("is-active", b.dataset.layerFilter === "all");
@@ -1635,6 +1194,7 @@
       el.addEventListener("click", () => {
         stopFlowTrace();
         activeFcNode = el.dataset.fcNode;
+        if (!FLOWCHART_SCENARIOS[activeFcScenario].traceOrder.includes(activeFcNode)) activeFcScenario = "all";
         renderFlowchart();
       });
     });
@@ -1657,18 +1217,19 @@
       });
     });
 
-    // Pipeline P0/P1/P2 + Play/Step/Reset
+    // Priority demo and playback controls
     document.querySelectorAll("[data-prio]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        stopPipePlay();
+        activeStageIdx = 0;
         activePrio = btn.dataset.prio;
-        document.querySelectorAll("[data-prio]").forEach((b) => b.classList.toggle("is-active", b === btn));
         renderPipeline();
       });
     });
     document.getElementById("bi-pipe-play")?.addEventListener("click", togglePipePlay);
     document.getElementById("bi-pipe-next")?.addEventListener("click", () => {
       stopPipePlay();
-      activeStageIdx = (activeStageIdx + 1) % PIPELINE_STAGES.length;
+      activeStageIdx = (activeStageIdx + 1) % pipelineStages().length;
       renderPipeline();
     });
     document.getElementById("bi-pipe-reset")?.addEventListener("click", () => {
