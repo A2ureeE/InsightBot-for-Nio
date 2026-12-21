@@ -1102,6 +1102,25 @@
     window.__DC_BOT_INFO__?.onEnter?.();
   }
 
+  function showPriority(priority) {
+    document.querySelectorAll(".reader-priority").forEach((badge) => {
+      badge.hidden = badge.getAttribute("data-priority") !== priority;
+    });
+  }
+
+  // A bulletin can precede its articles. Resolve only published event IDs in the current index.
+  function readerMarkdown(report, inventory) {
+    if (!Array.isArray(report.eventIds)) return report.content;
+    const sections = report.content.split("\n\n## ");
+    if (sections.length !== report.eventIds.length + 1) return report.content;
+    report.eventIds.forEach((id, i) => {
+      const target = inventory.find((r) => r.eventId === id && ["P0", "P1"].includes(r.priority));
+      if (!target || sections[i+1].includes("[阅读全文](")) return;
+      sections[i+1] = sections[i+1].trimEnd() + "\n- [阅读全文](" + target.filename + ")";
+    });
+    return sections.join("\n\n## ");
+  }
+
   function showReader(id) {
     const idx = REPORTS.findIndex((r) => r.id === id);
     const report = idx >= 0 ? REPORTS[idx] : REPORTS[0];
@@ -1120,6 +1139,7 @@
     document.getElementById("bot-view").hidden = true;
     document.getElementById("reader-view").hidden = false;
 
+    showPriority(report.priority);
     document.getElementById("reader-category").textContent = report.category;
     document.getElementById("reader-date").textContent = report.date;
     const readerUpdatedEl = document.getElementById("reader-updated");
@@ -1142,7 +1162,7 @@
     document.getElementById("reader-filepath").textContent = `reports/${report.relPath}`;
 
     const contentEl = document.getElementById("reader-content");
-    contentEl.innerHTML = renderMarkdown(report.content);
+    contentEl.innerHTML = renderMarkdown(readerMarkdown(report, REPORTS));
     contentEl.querySelectorAll("img").forEach((img) => {
       img.addEventListener(
         "error",

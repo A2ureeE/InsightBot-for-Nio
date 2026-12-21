@@ -6,6 +6,12 @@
 
 ## 1. 新文章自动化导入：`reports/` → `website/data/reports.json`
 
+### v2.2 阅读页等级与关联文章
+
+专题 Markdown 旁的同名 .meta.json 包含 priority（P0 或 P1）、event、workflow 和 sha256。构建时核对正文指纹，将等级和事件编号写入 priority、eventId。周期简讯只映射有序 eventIds。阅读页据此关联已发布的专题，保留原文中已存在的链接。
+
+历史专题可在 reports_manifest.json 的 overrides 中按文件名或报告 ID 填入已核实的 priority。周期稿、未定级稿和旧 P2 文章不显示徽章。标题、栏目和重点深析轮播都不用于推测等级。
+
 ### 方式 A（推荐）：放 Markdown + 跑构建脚本
 1. 将新报告 `.md` 文件放入 `reports/YYYY-MM-DD/` 目录。
 2. 执行：

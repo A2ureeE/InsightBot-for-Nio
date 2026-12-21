@@ -11,11 +11,33 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261217a" />
-  <link rel="stylesheet" href="bot-info.css?v=20261221b" />
+  <link rel="stylesheet" href="styles.css?v=20261221c" />
+  <link rel="stylesheet" href="bot-info.css?v=20261221c" />
 </head>
 
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="icon-depth" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13.8 7.8a6.5 6.5 0 0 1-1.2 12.9H5m-1.5 0h16M4 15h8M7 15v1a5 5 0 0 0 5 4.7" />
+          <g transform="rotate(30 11 8)">
+            <rect x="8.6" y="3.8" width="5" height="8" rx="1" fill="var(--badge-accent)" />
+            <path d="M9.5 1.7h3.2M10 12v1.5h2.2V12" />
+          </g>
+          <circle cx="14.2" cy="9.1" r="1.9" fill="var(--badge-bg)" />
+        </g>
+        <path d="M4.5 5 5.2 7.1 7.3 8 5.2 8.8 4.5 11 3.7 8.8 1.6 8 3.7 7.1Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="icon-explore" viewBox="0 0 24 24">
+        <circle cx="11.6" cy="12.7" r="7.1" fill="var(--badge-accent)" stroke="currentColor" stroke-width="1.7" />
+        <path d="M4.6 12.5C-7 22.8 19.6 12.7 22 8.5q1.1-2.3-4.2-.9" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round"/>
+        <path d="m18.4.6.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5L15 4l2.5-.9Z" fill="currentColor"/>
+        <circle cx="9.3" cy="9.7" r="1.3" fill="#fff" />
+        <circle cx="20.6" cy="18.9" r="1.15" fill="currentColor" />
+      </symbol>
+    </defs>
+  </svg>
   <!-- Exact 1:1 Poetic 4-Layer Stacked Wipe (Black -> #221fc3 -> #4744e6 -> #6c69ff) -->
   <div id="intro-preloader" class="intro-preloader" aria-hidden="true">
     <div id="wipe-layer-black" class="wipe-layer wipe-layer--black">
@@ -282,7 +304,7 @@
             <a href="#/bot" class="track-giant scroll-reveal-text" data-reveal-text data-reveal-mode="dark">Bot Info</a>
           </div>
           <p class="bot-band-sub">
-            调研 Bot v2.1.0 · 六赛道中英文检索 · 周期简讯与技术深研并行
+            调研 Bot v2.2.0 · 六赛道中英文检索 · P0 深度剖析 · P1 前沿探索
           </p>
           <a href="#/bot" class="pill pill--light pill--lg">查看 Bot 更新与技术路线 →</a>
         </div>
@@ -361,6 +383,8 @@
 
     <article class="reader-article">
       <div class="reader-meta-line">
+        <span class="priority-badge reader-priority" data-priority="P0" hidden><svg width="21" height="21" aria-hidden="true" focusable="false"><use href="#icon-depth"/></svg><strong>P0</strong><span>深度技术剖析</span></span>
+        <span class="priority-badge reader-priority" data-priority="P1" hidden><svg width="21" height="21" aria-hidden="true" focusable="false"><use href="#icon-explore"/></svg><strong>P1</strong><span>前沿技术探索</span></span>
         <span id="reader-category" class="reader-tag"></span>
         <span id="reader-date"></span>
         <span id="reader-updated" hidden></span>
@@ -458,13 +482,13 @@
           <div>
             <div class="eyebrow">
               <span class="bi-pulse-dot"></span>
-              <span>调研 Bot　/　v2.1.0　/　2026.12.21</span>
+              <span>调研 Bot　/　v2.2.0　/　2026.12.21</span>
             </div>
             <h1 class="bi-hero-title hero-blue-wave">
               Digital Cockpit<br />Insight Bot
             </h1>
             <p class="bi-hero-lead">
-              <strong>同一条座舱新闻，分两条路径跟进。</strong>核实事件后，读者就能在周期简讯里看到进展。值得深挖的技术由研究员分别查证，主笔再从整车系统的角度解释机制、取舍与验证方法。
+              <strong>一项新技术，怎么工作，又能用在哪里？</strong>核实过的事件先进入周期简讯。P0 专题从一次具体体验追到技术原理与工程取舍。P1 文章探索技术能带来哪些新场景，以及 NIO 值得先验证什么。
             </p>
 
             <div class="bi-hero-kpis" aria-label="调研 Bot 的工作方式">
@@ -549,7 +573,7 @@
                 <text x="83" y="111" fill="#ffffff" font-family="Inter, sans-serif" font-size="14"
                   font-weight="700">流程编排 · 简讯与深研分别调度</text>
                 <text x="83" y="129" fill="#6ae6e6" font-family="JetBrains Mono, monospace"
-                  font-size="11">bot_v21.py · 事件、研究与发布分别记账</text>
+                  font-size="11">bot_v22.py · 分级写作与审核</text>
               </g>
 
               <!-- Research and writing -->
@@ -595,14 +619,17 @@
         <article class="bi-release" aria-labelledby="bi-release-title">
           <header>
             <div class="eyebrow"><span class="eyebrow-dot eyebrow-dot--cobalt"></span>版本更新　·　<time datetime="2026-12-21">2026.12.21</time></div>
-            <h2 id="bi-release-title">v2.1.0</h2>
+            <h2 id="bi-release-title">v2.2.0</h2>
             <button type="button" id="bi-release-route">查看技术路线 ↓</button>
           </header>
           <div class="bi-release-list">
-            <div><h3>简讯可以先发</h3><p>事件核验通过即可入选日报、周报或月报。P2 只进简讯，P1 另保留内部技术稿，P0 通过双审后单独发布。</p></div>
-            <div><h3>每项技术独立研究</h3><p>研究员按技术原理分工，写手各自交付研究文章和事实索引。每条证据保留原文位置、适用范围和未解问题。</p></div>
-            <div><h3>技术稿齐备后再分章</h3><p>总主笔先看全局，再定主线和篇幅，精读、取舍并重写为一篇专题。脚本负责管理资料和校验引用，不拼接技术正文。</p></div>
-            <div><h3>有缺口就定点复核</h3><p>主笔成文后再写导读、研判与 NIO 座舱建议。轻量润色后，由通用审稿人和领域专家独立复核。重试可复用已完成的技术稿。</p></div>
+            <div><h3><span class="priority-badge" data-priority="P0"><svg width="21" height="21" aria-hidden="true" focusable="false"><use href="#icon-depth"/></svg><strong>P0</strong><span>深度技术剖析</span></span></h3><p>从用户的一次操作开始，追到输入、决策、执行与反馈。解释体验差异从何而来，失效时如何处理，工程上要付出什么代价。</p></div>
+            <div><h3><span class="priority-badge" data-priority="P1"><svg width="21" height="21" aria-hidden="true" focusable="false"><use href="#icon-explore"/></svg><strong>P1</strong><span>前沿技术探索</span></span></h3><p>每个 P1 事件都有独立文章。简述进展，讲清一到两项关键技术，探索座舱应用，再提出 NIO 可以尝试的验证方案和衡量指标。</p></div>
+            <div><h3>简讯先发，专题随后可读</h3><p>事件核实后即可入刊。专题通过双审并发布后，读者能从简讯直接打开全文。P2 仅进入简讯。</p></div>
+            <div><h3>两类稿件，分别审读</h3><p>深度剖析重点检查原理、工程与体验，前沿探索重点检查技术增量、场景与验证方法。两类文章都要经得起原文核对。</p></div>
+            <details class="bi-release-history"><summary>回顾 v2.1.0</summary>
+              <p>周期简讯与技术研究分开推进。每项技术独立研究和写作，技术稿齐备后由总主笔规划章节、精读并独立成文。成稿后统一撰写导读、研判和 NIO 建议，再轻量润色、双审与定点返修。</p>
+            </details>
           </div>
         </article>
       </div>
@@ -632,8 +659,8 @@
             <div class="bi-filter-bar" role="group" aria-label="流程场景路径筛选">
               <button type="button" class="bi-filter-btn is-active" data-fc-scenario="all">全景</button>
               <button type="button" class="bi-filter-btn" data-fc-scenario="brief">周期简讯</button>
-              <button type="button" class="bi-filter-btn" data-fc-scenario="P0">P0 专题</button>
-              <button type="button" class="bi-filter-btn" data-fc-scenario="P1">P1 内部稿</button>
+              <button type="button" class="bi-filter-btn" data-fc-scenario="P0">P0 深度剖析</button>
+              <button type="button" class="bi-filter-btn" data-fc-scenario="P1">P1 前沿探索</button>
               <button type="button" class="bi-filter-btn" data-fc-scenario="P2">P2 简讯</button>
               <button type="button" class="bi-filter-btn" data-fc-scenario="Drop">Drop</button>
               <button type="button" class="bi-filter-btn" data-fc-scenario="single">指定专题</button>
@@ -651,7 +678,7 @@
               <div class="bi-fc-bar">
                 <span class="bi-schematic-title">
                   <span class="bi-pulse-dot bi-pulse-dot--emerald"></span>
-                  图 1 · 调研 Bot v2.1.0
+                  图 1 · 调研 Bot v2.2.0
                 </span>
                 <span id="bi-fc-scenario-desc" style="font-size:13px;color:#4b5166;"></span>
               </div>
@@ -844,7 +871,7 @@
                 <text id="sm-node-main-label" x="85" y="100" fill="#ffffff" font-family="Inter, sans-serif"
                   font-size="13" font-weight="700" text-anchor="middle">Verifier 终审</text>
                 <text x="85" y="118" fill="#6ae6e6" font-family="JetBrains Mono, monospace" font-size="9.5"
-                  text-anchor="middle">v2.1.0</text>
+                  text-anchor="middle">v2.2.0</text>
 
                 <!-- Top Right: PASS -->
                 <rect x="336" y="14" width="164" height="46" rx="4" fill="#0c2620" stroke="rgba(34,197,94,0.55)" />
@@ -1028,12 +1055,12 @@
     </section>
   </div>
 
-  <script src="data/reports.js?v=20261217a"></script>
+  <script src="data/reports.js?v=20261221c"></script>
   <script src="data/daily_metrics.js?v=20261217a"></script>
   <script src="data/featured_deep_dives.js?v=20261217a"></script>
-  <script src="bot-info.js?v=20261221b"></script>
+  <script src="bot-info.js?v=20261221c"></script>
   <script src="dc-api.js?v=20261217a"></script>
-  <script src="app.js?v=20261217a"></script>
+  <script src="app.js?v=20261221c"></script>
 </body>
 
 </html>

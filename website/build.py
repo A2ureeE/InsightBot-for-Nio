@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import runpy
 import re
@@ -106,6 +107,29 @@ def load_manifest() -> tuple[dict, dict]:
         return {}, {}
 
 
+def article_metadata(path: Path, override: dict) -> dict:
+    """Only trust explicit grades and event ids tied to the archived report."""
+    meta = {}
+    sidecar = path.with_suffix(".meta.json")
+    if sidecar.is_file():
+        meta = json.loads(sidecar.read_text(encoding="utf-8"))
+        if not isinstance(meta, dict) or meta.get("sha256") != hashlib.sha256(path.read_bytes()).hexdigest():
+            return {}
+    if re.search(r"_技术洞察[日周月]报\.md$", path.name):
+        events = meta.get("events")
+        if isinstance(events, list) and all(isinstance(x, str) and re.fullmatch("[a-f0-9]{20}", x) for x in events):
+            return {"eventIds": events}
+        return {}
+    priority = meta.get("priority") if meta else (override.get("priority") if isinstance(override, dict) else None)
+    if priority not in ("P0", "P1"):
+        return {}
+    info = {"priority": priority}
+    event = meta.get("event")
+    if isinstance(event, str) and re.fullmatch("[a-f0-9]{20}", event):
+        info["eventId"] = event
+    return info
+
+
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     overrides, published_dates = load_manifest()
@@ -176,6 +200,7 @@ def main() -> None:
                 "id": rid,
                 "filename": path.name,
                 "relPath": rel,
+                **article_metadata(path, ov),
                 "date": published_date,
                 "publishedDate": published_date,
                 "reportDate": report_date,

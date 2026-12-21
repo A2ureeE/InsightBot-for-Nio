@@ -20,20 +20,20 @@
   const ARCH_LAYERS = [
     { id: "presentation", name: "知识库与阅读", tag: "PORTAL", category: "bus",
       short: "展示周期简讯与获批专题，支持检索和订阅。",
-      role: "读者可以从首页数字进入对应简讯或专题，也可以从重点深析轮播打开指定文章。P1 的内部研究文章保留在研究目录。",
+      role: "读者可以从首页数字进入对应简讯或专题，也可以从重点深析轮播打开指定文章。标题旁的显微镜代表 P0 深度技术剖析，星环行星代表 P1 前沿技术探索。",
       components: ["index.html", "app.js", "reports.json", "reports.js"],
       contract: "在线读取网站数据，离线阅读使用同批构建的 JS 镜像。",
       rule: "周期发布只在数字齐备时更新四卡。重点深析只接受专门的置顶请求。" },
     { id: "orchestration", name: "事件调度", tag: "ORCHESTRATION", category: "bus",
       short: "分别记录简讯、技术研究和发布状态。",
       role: "编排器在事件核验后启动对应研究。当期简讯可以独立成刊，单项技术研究超时不影响其他已核实事件。跨期复用已有资料，实质进展决定入刊时间。",
-      components: ["tech_insight_pipeline.py", "bot_v21.py", "dispatch_v21.py", "local_qwen_runner.py"],
+      components: ["tech_insight_pipeline.py", "bot_v21.py", "bot_v22.py", "dispatch_v21.py", "local_qwen_runner.py"],
       contract: "周期模式按北京时间确定窗口，指定专题从三个视角搜集资料，最终只交付一篇整稿。",
       rule: "每个事件最多定向补搜一次，写前检查与终审共用这次机会。" },
     { id: "skills", name: "技术研究与写作", tag: "RESEARCH", category: "llm",
       short: "研究按技术原理分工，主笔按全文逻辑分章。",
-      role: "研究员和写手分别负责一项技术。P1 提炼内部文章的关键判断，P0 等技术稿齐备后，由总主笔决定章节、详略和跨技术取舍。",
-      components: ["qus.json", "branches.json", "tech_report.md", "tech_index.json", "pre_write.json"],
+      role: "研究员和写手分别负责一项技术。技术稿齐备后，P0 沿用户体验回溯实现链路，P1 推演可迁移的座舱场景。总主笔据此规划并完成一篇专题。",
+      components: ["qus.json", "branches.json", "tech_report.md", "tech_index.json", "experience.json", "scenarios.json", "pre_write.json"],
       contract: "技术稿目标 1500–3000 字，事实索引目标 300–500 字。每个原理有独立证据和边界。",
       rule: "总主笔自行组织和创作正文。正式标题、导读、综合研判与 NIO 价值建议留到成文后。" },
     { id: "scripts", name: "脚本与质量检查", tag: "VALIDATION", category: "zero",
@@ -89,26 +89,26 @@
     "fc-writer": step(0, 2, "blue", "分支写作", "各写一篇技术稿",
       "每个技术写手依据本分支证据独立成文，另附核心判断、机制、数字、限制、跨技术依赖和引用。其他分支失败时可保留已完成的文章。",
       "背景与本项证据包", "tech_report.md · tech_index.json", "技术 Writer", "离线写作，校验引用范围"),
-    "fc-internal": step(1, 2, "green", "P1", "内部稿与摘要",
-      "保留独立技术稿，提炼可追溯的判断，供后续周期简讯复用。P1 默认到此结束，不单独发布长文。",
-      "一至两项技术稿及索引", "summary.json · 内部研究文章", "bot_v21.py · research", "本地归档"),
-    "fc-prewrite": step(0, 3, "blue", "P0 / 指定专题", "主笔规划全篇",
-      "所有技术文章完成后才进入 Pre-write。总主笔先读背景和全部事实索引，确定读者、主线、章节、精读清单、取舍与字数预算。",
-      "bg.md · facts.json", "pre_write.json", "总 Writer · Pre-write", "检查章节预算与技术映射"),
+    "fc-scenarios": step(1, 2, "green", "P1 · 前沿探索", "推演座舱新场景",
+      "从一到两项关键技术出发，区分已知用途与应用假设。明确谁在什么条件下受益，列出失效情形、验证基线和可观察指标。",
+      "技术索引和证据包", "scenarios.json", "场景分析", "逐项注明依据与限制"),
+    "fc-prewrite": step(0, 3, "blue", "P0 / P1", "主笔规划全篇",
+      "P0 先将操作与反馈追溯到模块决策、延迟、降级与工程取舍，P1 带入场景分析。主笔在全部技术稿就绪后规划主线、章节、精读清单与篇幅。",
+      "背景与技术索引、experience.json 或 scenarios.json", "pre_write.json", "总 Writer · Pre-write", "检查章节预算与技术映射"),
     "fc-author": step(1, 3, "blue", "主笔创作", "独立写出整稿",
-      "总主笔精读指定技术文章，按系统关系重新组织材料。可以删减、合并和改写，跨技术的共同机制集中解释一次。",
+      "P0 深入解释关键模块如何决定实际体验。P1 用几句话交代事件，讲清技术增量和适用场景。单项技术在原稿上编辑，多项技术按共同问题重写。",
       "写作计划与选定研究文章", "_review/report.md", "总 Writer", "离线创作，脚本不拼接正文"),
     "fc-polish": step(2, 3, "blue", "成文之后", "统稿与轻润色",
       "通读全文后拟定标题、导读、DC 洞察 BOT 研判与 NIO 座舱建议。再做轻量润色，保护数字、图注和引用。",
       "完整专题正文", "统稿与润色后的待审稿", "synthesize.py · polish.py", "单轮正文改动上限 8%"),
     "fc-verifier": step(3, 3, "teal", "双审", "静态检查与双审",
-      "静态检查后，通用审稿人核对叙述、图注与引用，领域专家独立复核机制、工程约束和图示。两人审查同一份稿件。",
+      "通用审稿人与领域专家独立审查。事实、原理、工程、体验、场景和 NIO 价值六项权重依次为 P0 的 15 / 25 / 20 / 20 / 5 / 15 和 P1 的 15 / 25 / 10 / 5 / 25 / 20。事实与必查项必须通过。",
       "待审稿与原始证据", "双审结论及问题位置", "verify_lint.py · dual_review.py", "独立审稿，不直接改正文"),
     "fc-repair": step(2, 2, "amber", "未通过", "定点返修或补搜",
       "主笔按原句定位修改。若证据不足，只补对应技术分支。每个事件最多定向补搜一次，无新增或仍未通过时保留待审稿。",
       "审稿意见与证据缺口", "局部修订后重新统稿、双审", "总 Writer / 分支研究员", "仅补搜环节查阅外部资料"),
-    "fc-publisher": step(3, 2, "green", "P0 / 指定专题", "单篇归档与发布",
-      "双审通过后只交付一篇专题。开启发布时在隔离目录构建并检查两种屏宽，校验失败则保留旧站。常规单篇不改四卡或轮播。",
+    "fc-publisher": step(3, 2, "green", "P0 / P1", "单篇归档与发布",
+      "双审通过后，每个事件交付一篇带等级的专题。简讯可在专题发布后链接到全文。开启发布时在隔离目录构建并检查两种屏宽，校验失败则保留旧站。常规单篇不改四卡或轮播。",
       "双审通过的专题", "一篇正式报告", "release_v21.py", "可关闭网站发布，仅本地归档"),
   };
 
@@ -122,8 +122,9 @@
     ["researcher","questions","M622 223H580","P0、P1 或指定专题"],
     ["questions","deep","M328 223H286","按技术原理分工"],
     ["deep","writer","M159 265V328","证据通过检查"],
-    ["writer","internal","M284 372H326","P1 内部归档"],
-    ["writer","prewrite","M159 414V477","P0 或指定专题 · 全部交稿"],
+    ["writer","scenarios","M284 372H326","P1 · 技术向场景迁移"],
+    ["scenarios","prewrite","M453 414V447H224V477","P1 · 规划探索文章"],
+    ["writer","prewrite","M159 414V477","P0 或指定专题 · 深入追溯体验"],
     ["prewrite","author","M284 521H326","精读后独立成文"],
     ["author","polish","M578 521H620","通读全文"],
     ["polish","verifier","M872 521H914","送交双审"],
@@ -139,20 +140,21 @@
   const discovery = ["master","planner","queue"];
   const background = [...discovery,"researcher"];
   const technical = [...background,"questions","deep","writer"];
-  const longForm = [...technical,"prewrite","author","polish","verifier"];
+  const editorial = ["prewrite","author","polish","verifier","publisher"];
+  const longForm = [...technical,...editorial];
   function route(desc, steps, tone = "cobalt") {
     const traceOrder = steps.map(k => "fc-" + k);
     return { desc, traceOrder, nodes: traceOrder, tone,
       edges: steps.slice(1).map((k,i) => edgeId(steps[i],k)) };
   }
   const FLOWCHART_SCENARIOS = {
-    all: { desc:"全景展示各条分支，播放时沿 P0 专题路径演示。", traceOrder:[...longForm,"publisher"].map(k=>"fc-"+k) },
+    all: { desc:"全景展示各条分支，播放时沿 P0 专题路径演示。", traceOrder:longForm.map(k=>"fc-"+k) },
     brief: route("P0、P1、P2 核实后都可入刊，深研独立进行。",[...background,"brief"],"green"),
-    P0: route("P0 同时具备简讯资格，图中追踪深度专题的形成过程。",[...longForm,"publisher"]),
-    P1: route("保留内部技术稿和摘要，已核实的背景可以先入刊。",[...technical,"internal"]),
+    P0: route("从用户感受到的变化，追溯技术原理、模块协作与工程代价。",longForm),
+    P1: route("简述事件，解释技术增量，探索座舱应用并提出 NIO 验证方案。",[...technical,"scenarios",...editorial],"green"),
     P2: route("核实背景后进入简讯，研究到此结束。",[...background,"brief"],"green"),
     Drop: route("不入内容库，仅记录网址指纹。",[...discovery,"drop"],"amber"),
-    single: route("指定专题经三个视角检索，按 P0 深研，只交付一篇专题。",[...longForm,"publisher"]),
+    single: route("指定专题经三个视角检索，按 P0 深研，只交付一篇专题。",longForm),
     review: route("示例演示返修通过的路径。仍未通过时保留待审稿。",["verifier","repair","polish","verifier","publisher"],"amber"),
   };
 
@@ -176,8 +178,8 @@
   }
 
   const PRIO_PROFILES = {
-    P0: {label:"P0",caseName:"简讯与独立专题", note:"底层架构升级，分解关键机制并形成专题。"},
-    P1: {label:"P1",caseName:"简讯与内部研究", note:"标准有新要求，优先核验影响最大的测试方法。"},
+    P0: {label:"P0",caseName:"简讯与深度技术剖析", note:"从座舱响应变化追溯架构、时序与故障恢复。"},
+    P1: {label:"P1",caseName:"简讯与前沿技术探索", note:"标准有新要求，解释测量原理及 NIO 可验证的座舱场景。"},
     P2: {label:"P2",caseName:"仅周期简讯", note:"确认装机量、统计时段与来源，区分实际值和预测。"},
     Drop: {label:"Drop",caseName:"仅网址指纹", note:"只有合作意向，未提供可检查的技术交付物。"},
   };
@@ -259,7 +261,7 @@
       ["交付文章与索引","tech_report.md · tech_index.json","说明工程取舍，把关键结论和依赖关系交给总主笔。"],
     ],summary:"每项技术独立写作，写手不需要把其他分支的原文全部读入同一会话。"},
     chief: {badge:"按全文主线", rows:[
-      ["先看全局","bg.md · facts.json","对照各技术判断，标出重叠和相互制约的部分。"],
+      ["先看全局","bg.md · facts.json","对照技术判断和证据，P0 梳理体验链路，P1 推演应用场景。"],
       ["规划章节","pre_write.json","给每章分配字数，决定哪些文章需要精读。"],
       ["独立创作","_review/report.md","取舍、重写并通读全文，再完成标题、导读、研判和建议。"],
     ],summary:"一项技术可以服务多章，多项技术也可以放在同一章。主笔按读者需要决定详略。"},
@@ -275,7 +277,7 @@
     antigravity: {entry:"tech_insight_pipeline.py",badge:"宿主调度",
       desc:"有原生工作流能力的宿主直接执行入口。其他宿主通过文件收发任务与回执。两种方式共用分级、调度、双审和发布规则。",
       specs:[
-        {k:"默认工作流",v:"bot_v21.py"},{k:"文件调度",v:"dispatch_v21.py"},
+        {k:"分级策略",v:"bot_v22.py"},{k:"文件调度",v:"dispatch_v21.py"},
         {k:"事件状态",v:"state.json"},{k:"阶段记录",v:"performance.jsonl"},
       ]},
   };
@@ -283,6 +285,7 @@
   const SCRIPT_INDEX = [
     ["tech_insight_pipeline.py","plan","入口","解析任务，选择工作流版本，保留手动深析入口。"],
     ["dispatch_v21.py","plan","调度","向独立代理派发任务并校验返回的结构化结果。"],
+    ["bot_v22.py","queue","分级","按 P0 与 P1 分配研究问题、文章结构和终审权重。"],
     ["bot_v21.py","queue","事件池","合并事件、核实背景、分支调研，分开记录简讯、深研与发布进度。"],
     ["local_qwen_runner.py","queue","本地模型","限制模型并发，记录用量并控制上下文。"],
     ["fetch_to_md.py","fetch","原文","抓取、去噪并保存原文，供研究员核对证据。"],
@@ -392,13 +395,14 @@
         id: "reports_manifest",
         filename: "website/data/reports_manifest.json",
         scope: "发布清单",
-        desc: "构建时读取报告的分类、摘要和发布日期。以下示例展示如何保留报告原文并修正展示字段。",
+        desc: "构建时读取报告的分类、摘要、历史等级和发布日期。以下示例展示如何保留报告原文并修正展示字段。",
         json: JSON.stringify(
           {
             overrides: {
               "2026-12-15_华为_鸿蒙座舱HarmonySpace6_report.md": {
                 summary: "HarmonySpace 6 累计搭载超 200 万辆（26 品牌 60+ 车型），重点观察 MoLA 2.5 混合端云调度与跨设备流转边界。",
                 category: "OS与中间件",
+                priority: "P1",
                 track: "os",
               },
             },
@@ -704,10 +708,10 @@
         stopPipePlay();
         activeStageIdx = Number(btn.dataset.stageIdx);
         renderPipeline();
-        track.children[activeStageIdx].focus({preventScroll:true});
+        track.querySelector(".bi-pipe-node.is-active").focus({preventScroll:true});
       });
     });
-    const active = track.children[activeStageIdx];
+    const active = track.querySelector(".bi-pipe-node.is-active");
     const rail = track.parentElement;
     rail.scrollLeft = Math.max(0, active.offsetLeft + active.offsetWidth/2 - rail.clientWidth/2);
     document.getElementById("bi-stage-card").innerHTML = `

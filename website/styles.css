@@ -2006,6 +2006,49 @@ body.is-reader .site-header {
   color: var(--nio-cyan-bright);
 }
 
+/* One shared legend in the reader and the workflow overview. */
+.priority-badge {
+  --badge-ink: #006564;
+  --badge-accent: #57dec9;
+  --badge-bg: #e1faf4;
+  --badge-edge: #afe9de;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 3px 11px 3px 6px;
+  border: 1px solid var(--badge-edge);
+  border-radius: 999px;
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+  font: 600 12px/1.4 var(--font-sans);
+  white-space: nowrap;
+}
+.priority-badge[hidden] { display: none; }
+.priority-badge strong { font: 700 13px/1 var(--font-mono); }
+.priority-badge[data-priority="P1"] {
+  --badge-ink: #5433a6;
+  --badge-accent: #bca6ff;
+  --badge-bg: #f1edff;
+  --badge-edge: #dcd1ff;
+}
+[data-reader-theme="dark"] .reader-priority {
+  --badge-ink: #89f7e0;
+  --badge-bg: #103937;
+  --badge-edge: #2c645c;
+  --badge-accent: #229883;
+}
+[data-reader-theme="dark"] .reader-priority[data-priority="P1"] {
+  --badge-ink: #d6c9ff;
+  --badge-bg: #30254c;
+  --badge-edge: #554681;
+  --badge-accent: #7863c5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .priority-badge svg { transition: transform .22s ease-out; }
+  .priority-badge:hover svg { transform: rotate(-12deg) scale(1.1); }
+}
+
 .reader-title {
   margin: 0 0 22px 0;
   font-family: var(--font-serif);
