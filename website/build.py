@@ -18,6 +18,9 @@ UPDATED_TAG_RE = re.compile(r"\[UPDATED(?:\s+(\d{4}-\d{2}-\d{2}))?\]")
 def classify_report(rel_path: str, title: str) -> tuple[str, str]:
     """Return (category_zh, track_id)."""
     text = f"{rel_path} {title}"
+    for label in ("技术洞察周报", "技术洞察月报"):
+        if label in text:
+            return label, "daily"
     if "日报" in text:
         return "技术洞察日报", "daily"
     if "车载健康" in text:

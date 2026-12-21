@@ -22,7 +22,7 @@
   // Track labels
   const TRACKS = [
     { id: "all", label: "全部" },
-    { id: "daily", label: "日报" },
+    { id: "daily", label: "周期简讯" },
     { id: "soc", label: "芯片与舱驾" },
     { id: "ai", label: "端侧与大模型" },
     { id: "os", label: "OS与中间件" },
@@ -207,6 +207,17 @@
     const items = (metricsPayload && Array.isArray(metricsPayload.items) ? metricsPayload.items : []).slice(0, 4);
     const defaultMotifs = ["ring", "grid", "bars", "frame"];
 
+    const complete = items.length === 4;
+    grid.closest(".metrics-section").hidden = !complete;
+    const sync = document.getElementById("metrics-sync-badge");
+    if (sync) {
+      sync.hidden = !complete;
+      if (sync.previousElementSibling) sync.previousElementSibling.hidden = !complete;
+    }
+    if (!complete) {
+      grid.replaceChildren();
+      return;
+    }
     if (metricsPayload?.date) {
       const badge = document.getElementById("metrics-sync-badge");
       if (badge) badge.textContent = `daily_metrics.json · ${metricsPayload.date}`;
@@ -249,7 +260,7 @@
       const res = await fetch("data/daily_metrics.json", { cache: "no-store" });
       if (!res.ok) return;
       const fresh = await res.json();
-      if (fresh && Array.isArray(fresh.items) && fresh.items.length > 0) {
+      if (fresh && Array.isArray(fresh.items) && fresh.items.length === 4) {
         DAILY_METRICS = fresh;
         renderMetrics(DAILY_METRICS);
       }
