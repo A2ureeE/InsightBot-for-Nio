@@ -271,7 +271,7 @@
     local_llm: {entry:"local_qwen_runner.py", badge:"本地模型",
       desc:"通过兼容 OpenAI 的接口调用模型。工具输出按需分页，优先保留任务要求和最近一轮完整的工具结果。",
       specs:[
-        {k:"默认模型并发",v:"2 路，可配置"},{k:"上下文计量",v:"本地分词器或字节估算"},
+        {k:"模型并发",v:"默认 4 路，上限 4 路"},{k:"上下文计量",v:"本地分词器或字节估算"},
         {k:"用量记录",v:"优先使用接口返回的 usage"},{k:"独立技术写手",v:"只读资料，限定输出文件"},
       ]},
     antigravity: {entry:"tech_insight_pipeline.py",badge:"宿主调度",
