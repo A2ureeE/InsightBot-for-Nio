@@ -2955,3 +2955,32 @@ body.is-reader .site-header {
     --footer-h: 620px;
   }
 }
+
+/* Archive glyphs mirror the reading-page legend without introducing a second label. */
+.archive-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 27px;
+  height: 27px;
+  border-radius: 9px;
+  color: #0666a0;
+  background: #e5f3ff;
+}
+.archive-icon--depth { color:#006564; background:#e1faf4; --badge-bg:#e1faf4; --badge-accent:#57dec9; }
+.archive-icon--explore { color:#5433a6; background:#f1edff; --badge-accent:#bca6ff; }
+.archive-icon--weekly { color:#944b15; background:#fff0da; }
+.archive-icon--monthly { color:#354685; background:#e6ebff; }
+.archive-row-title:has(.archive-icon) { flex-wrap: nowrap; }
+.archive-row-title:has(.archive-icon)::before { display:none; }
+.archive-row-title:has(.archive-icon) .archive-row-title-text { min-width:0; overflow-wrap:anywhere; }
+.archive-row:is(:hover, :focus-visible) .archive-row-title:has(.archive-icon) > * { transform:none; }
+.reader-prose .brief-figure { margin: 1.4em auto 2.2em; max-width: 720px; }
+.reader-prose .brief-figure img { margin: 0 auto; width: auto; max-width: 100%; max-height: min(46vh, 420px); object-fit: contain; }
+.reader-prose .brief-figure figcaption { margin: .65em 0 0; text-align:center; font-size: 13px; color: var(--r-soft); }
+
+.reader-prose h2.brief-section { scroll-margin-top: 96px; }
+.reader-prose a[href^="#brief-"] { color: #006d75; text-underline-offset: 3px; }
+[data-reader-theme="dark"] .reader-prose a[href^="#brief-"] { color: #70e5df; }
+.reader-prose .reader-table-wrap:has(a[href^="#brief-"]) td:nth-child(2) { min-width: 150px; }
+.reader-prose .reader-table-wrap:has(a[href^="#brief-"]) td:nth-child(3) { min-width: 210px; }
+.reader-prose blockquote:first-child { margin-top: .25em; }

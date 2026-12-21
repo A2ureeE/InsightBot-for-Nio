@@ -392,6 +392,18 @@
     });
   }
 
+  function archiveIcon(report) {
+    const period = /([日周月])报(?:_report)?\.md$/.exec(report.filename || "");
+    const types = {
+      日: ["daily", "日报"], 周: ["weekly", "周报"], 月: ["monthly", "月报"],
+      P0: ["depth", "P0 深度技术剖析"], P1: ["explore", "P1 前沿技术探索"],
+    };
+    const kind = period?.[1] || report.priority;
+    if (!Object.hasOwn(types, kind)) return "";
+    const [icon, label] = types[kind];
+    return `<span class="archive-icon archive-icon--${icon}" role="img" title="${label}" aria-label="${label}"><svg width="21" height="21" aria-hidden="true" focusable="false"><use href="#icon-${icon}"/></svg></span>`;
+  }
+
   function renderArchive() {
     const list = document.getElementById("archive-list");
     const empty = document.getElementById("archive-empty");
@@ -413,7 +425,7 @@
         (r, idx) => `
       <button type="button" class="archive-row ${idx === 0 ? "is-active" : ""}" data-report-id="${escapeHtml(r.id)}" data-row-idx="${idx}">
         <div class="archive-row-main">
-          <div class="archive-row-title"><span class="archive-row-title-text">${escapeHtml(r.title)}</span>${r.isUpdated ? renderUpdatedBadge(r.updatedDate || r.date, true) : ""}</div>
+          <div class="archive-row-title">${archiveIcon(r)}<span class="archive-row-title-text">${escapeHtml(r.title)}</span>${r.isUpdated ? renderUpdatedBadge(r.updatedDate || r.date, true) : ""}</div>
           <div class="archive-row-cat">${escapeHtml(r.category)}</div>
           <div class="archive-row-date">${escapeHtml(r.date)}</div>
           <div class="archive-row-srcs">${r.sourceCount > 0 ? `[${r.sourceCount} 源]` : "专题"}</div>
@@ -878,39 +890,76 @@
      9. CLEAN MARKDOWN RENDERER FOR /WRITING SERIF READER
      ======================================================================== */
   function renderInline(raw) {
-    const supStore = [];
-    const badgeStore = [];
-    let s = raw.replace(/<sup>(.*?)<\/sup>/gi, (_, inner) => {
-      const idx = supStore.push(`<sup>${escapeHtml(inner)}</sup>`) - 1;
-      return `@@SUP_${idx}@@`;
-    });
-    s = s.replace(/\[UPDATED(?:\s+(\d{4}-\d{2}-\d{2}))?\]/g, (_, d) => {
-      const idx = badgeStore.push(renderUpdatedBadge(d || "", false)) - 1;
-      return `@@UPD_${idx}@@`;
-    });
-
-    s = escapeHtml(s);
-    s = s.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
-    s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => `<img src="${url}" alt="${alt}" loading="lazy" referrerpolicy="no-referrer" />`);
-    s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
-      if (url.endsWith(".md")) {
-        const targetFile = url.split("/").pop();
-        const found = REPORTS.find((r) => r.filename === targetFile);
-        if (found) {
-          return `<a href="#/report/${encodeURIComponent(found.id)}" data-internal-report="${escapeHtml(found.id)}">${label}</a>`;
+    // Parse markup once. URLs and generated HTML must never be reparsed as Markdown.
+    const parts = [];
+    const text = raw.replace(/<sup>(.*?)<\/sup>|\[UPDATED(?:\s+(\d{4}-\d{2}-\d{2}))?\]|`([^`]+)`|(!?)\[([^\]]*)\]\(([^)]+)\)/gi,
+      (match, sup, date, code, image, label, url) => {
+        let html;
+        if (sup !== undefined) html = `<sup>${escapeHtml(sup)}</sup>`;
+        else if (code !== undefined) html = `<code>${escapeHtml(code)}</code>`;
+        else if (url === undefined) html = renderUpdatedBadge(date || "", false);
+        else {
+          const desc = escapeHtml(label);
+          const src = escapeHtml(url);
+          const found = !image && url.endsWith(".md") && REPORTS.find(r => r.filename === url.split("/").pop());
+          const web = /^https?:\/\/[^\s<>"\\]+$/i.test(url);
+          const local = /^(?:\.\/)?(?:[\w\u4e00-\u9fff.-]+\/)*[\w\u4e00-\u9fff.-]+\.(?:svg|jpe?g|png|gif|webp|avif|md)$/i.test(url) && !url.includes("..");
+          if (found) html = `<a href="#/report/${encodeURIComponent(found.id)}" data-internal-report="${escapeHtml(found.id)}">${desc}</a>`;
+          else if (image && (web || local)) html = `<img src="${src}" alt="${desc}" loading="lazy" referrerpolicy="no-referrer" />`;
+          else if (!image && (web || local || url.startsWith("#") || /^mailto:/i.test(url))) html = `<a href="${src}" target="_blank" rel="noopener noreferrer">${desc}</a>`;
+          else html = desc;
         }
-      }
-      return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-    });
-    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-    s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
-    s = s.replace(/@@SUP_(\d+)@@/g, (_, idx) => supStore[Number(idx)] || "");
-    s = s.replace(/@@UPD_(\d+)@@/g, (_, idx) => badgeStore[Number(idx)] || "");
-    return s;
+        return "\u0000" + (parts.push(html)-1) + "\u0000";
+      });
+    return escapeHtml(text)
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+      .replace(/\u0000(\d+)\u0000/g, (_, i) => parts[i] || "");
   }
 
-  function renderMarkdown(md) {
-    const lines = md.replace(/\r\n/g, "\n").split("\n");
+  // Complete older reading pages using their indexed summaries, leaving the original files intact.
+  function readingOpening(md, report) {
+    if (!report) return md;
+    const head = md.match(/^\s*# [^\n]+\n/);
+    if (!head) return md;
+    let body = md.slice(head[0].length).trimStart();
+    const period = /([日周月])报(?:_report)?\.md$/.exec(report.filename || "")?.[1];
+    const prefix = {日:"今日", 周:"本周", 月:"本月"}[period];
+    let lead = body.match(/^>\s*(?:\*\*)?(?:今日导语|今日速览|本周导语|本月导语|导语摘要|导读|导语|核心要闻)[^\n]*/)?.[0];
+    if (lead) {
+      body = body.slice(lead.length).trimStart();
+      if (period === "日") lead = lead.replace("今日速览", "今日导语");
+    } else {
+      const first = body.split(/\n\s*\n/)[0];
+      const plain = s => s.replace(/<sup>.*?<\/sup>|\[Doc-\d+\]|\*\*/g, "").trim();
+      let summary = report.summary?.trim() || "";
+      if (!summary || summary === "数字座舱技术洞察与工程边界分析。") {
+        summary = plain(body.split("\n").find(x=>x.trim() && !/^[#>*|!\-]/.test(x)) || "");
+      }
+      if (!summary) return md;
+      if (summary.length > 135) {
+        const sentence = summary.slice(0,135).match(/^.{18,}[。！？]/);
+        summary = sentence ? sentence[0] : summary.slice(0,130) + "…";
+      }
+      const normalized = plain(summary).replace(/…$/, "");
+      if (normalized && plain(first).startsWith(normalized) && !/^[#>*|!\-]/.test(first) && first.length <= 180) {
+        summary = first.replace(/\s*\n\s*/g," ");
+        body = body.slice(first.length).trimStart();
+      }
+      lead = `> **${prefix ? prefix + "导语" : "导读"}**　${summary}`;
+    }
+    if (period === "日" && !/^## 今日一览\s*$/m.test(body)) {
+      const links = Array.from(body.matchAll(/^## (.+)$/gm), (m, i) =>
+        `- [${m[1].replace(/[\[\]*]/g,"")}](#brief-${i+1})`);
+      if (links.length) body = "## 今日一览\n\n" + links.join("\n") + "\n\n" + body;
+    }
+    return head[0] + "\n" + lead + "\n\n" + body;
+  }
+
+  function renderMarkdown(md, report) {
+    const lines = readingOpening(md.replace(/\r\n/g, "\n"), report).split("\n");
+    let briefIndex = 0;
+    const hasOutline = lines.some(line => /\]\(#brief-\d+\)/.test(line));
     const out = [];
     let i = 0;
 
@@ -941,7 +990,9 @@
       const hm = trimmed.match(/^(#{2,4})\s+(.*)$/);
       if (hm) {
         const level = hm[1].length;
-        out.push(`<h${level}>${renderInline(hm[2])}</h${level}>`);
+        const target = hasOutline && level === 2 && !/^(今日|本周|本月)一览$/.test(hm[2])
+          ? ` id="brief-${++briefIndex}" class="brief-section" tabindex="-1"` : "";
+        out.push(`<h${level}${target}>${renderInline(hm[2])}</h${level}>`);
         i++;
         continue;
       }
@@ -1008,6 +1059,12 @@
       }
 
       if (/^!\[.*\]\(.*\)$/.test(trimmed)) {
+        if (trimmed.startsWith("![资讯配图｜") && lines[i+2]?.startsWith("图｜")) {
+          const img = renderInline(trimmed.replace("资讯配图｜", ""));
+          out.push(`<figure class="brief-figure">${img}<figcaption class="reader-caption">${renderInline(lines[i+2])}</figcaption></figure>`);
+          i += 3;
+          continue;
+        }
         out.push(renderInline(trimmed));
         i++;
         continue;
@@ -1112,11 +1169,13 @@
   function readerMarkdown(report, inventory) {
     if (!Array.isArray(report.eventIds)) return report.content;
     const sections = report.content.split("\n\n## ");
-    if (sections.length !== report.eventIds.length + 1) return report.content;
+    const offset = /^(今日|本周|本月)一览\s*\n/.test(sections[1] || "") ? 2 : 1;
+    if (sections.length !== report.eventIds.length + offset) return report.content;
     report.eventIds.forEach((id, i) => {
+      if (!id) return;
       const target = inventory.find((r) => r.eventId === id && ["P0", "P1"].includes(r.priority));
-      if (!target || sections[i+1].includes("[阅读全文](")) return;
-      sections[i+1] = sections[i+1].trimEnd() + "\n- [阅读全文](" + target.filename + ")";
+      if (!target || sections[i+offset].includes("[阅读全文](")) return;
+      sections[i+offset] = sections[i+offset].trimEnd() + "\n- [阅读全文](" + target.filename + ")";
     });
     return sections.join("\n\n## ");
   }
@@ -1162,11 +1221,13 @@
     document.getElementById("reader-filepath").textContent = `reports/${report.relPath}`;
 
     const contentEl = document.getElementById("reader-content");
-    contentEl.innerHTML = renderMarkdown(readerMarkdown(report, REPORTS));
+    contentEl.innerHTML = renderMarkdown(readerMarkdown(report, REPORTS), report);
     contentEl.querySelectorAll("img").forEach((img) => {
       img.addEventListener(
         "error",
         () => {
+          const optional = img.closest(".brief-figure");
+          if (optional) { optional.remove(); return; }
           const box = document.createElement("div");
           box.className = "reader-img-fallback";
           const altText = img.getAttribute("alt") || "外部配图暂不可达";
@@ -1390,8 +1451,15 @@
       if (reportsRes.ok) {
         const freshReports = await reportsRes.json();
         if (freshReports && Array.isArray(freshReports.reports)) {
+          const previous = REPORTS.find(r => r.id === currentReportId);
           DATA = freshReports;
           REPORTS = freshReports.reports;
+          const active = REPORTS.find(r => r.id === currentReportId);
+          if (document.body.classList.contains("is-reader") && active &&
+              (previous?.content !== active.content || previous?.priority !== active.priority ||
+               previous?.updatedDate !== active.updatedDate || active.eventIds)) {
+            showReader(active.id);
+          }
           updateGlobalStats();
           renderFilters();
           renderArchive();
@@ -1461,6 +1529,28 @@
       const hs = findReportByMatch("HarmonySpace");
       if (hs) openReport(hs.id);
     });
+  }
+
+  // Section navigation stays inside the current reader route.
+  document.addEventListener("click", event => {
+    const link = event.target.closest?.('a[href^="#brief-"]');
+    if (!link || !link.closest(".reader-prose")) return;
+    event.preventDefault();
+    const target = document.getElementById(link.getAttribute("href").slice(1));
+    if (target) {
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:"start"});
+    }
+  });
+
+  // The editor uses the reader renderer without initializing the public portal.
+  if (document.body.classList.contains("adm-body")) {
+    window.DCMarkdown = (content, report = {}) => {
+      const edited = report.content !== content;
+      const draft = edited ? {...report, content, summary:""} : report;
+      return renderMarkdown(readerMarkdown(draft, REPORTS), draft);
+    };
+    return;
   }
 
   // Boot

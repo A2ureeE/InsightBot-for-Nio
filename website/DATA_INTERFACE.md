@@ -6,6 +6,15 @@
 
 ## 1. 新文章自动化导入：`reports/` → `website/data/reports.json`
 
+### 管理员修改已发布文章
+
+从运行 FastAPI 的站点进入 /admin.html，连接后台后在文章管理中选稿。下载原稿可获取 UTF-8 Markdown，也可在线直接编辑。上传修改稿只会载入编辑区，预览并确认发布后才更新原文。离线可以下载或导出草稿。总请求体上限为 256 KB。
+
+- GET /api/admin/reports/{id} 返回正文和 revision，PUT 同一路径提交 revision 与 content。沿用 X-Admin-Token 鉴权，文件位置取自已发布索引。版本冲突时先导出草稿，重新载入最新版并核对。
+- 原链接、分类、发布日期和等级保持不变。调整首行一级标题可以更改标题。摘要从修改稿重新提取。编辑会以北京时间写入 updatedDate 和 updated，生成在线 JSON 和离线 JS，正文不插入重复的 UPDATED 字样。保留生成稿的初始指纹，避免工作流重试覆盖管理员的修订。
+- 新增、删除或重排周期简讯条目时，同步核对一览的锚点。未能唯一匹配的旧标题不自动关联其他文章。
+- 验证可用 python3 -m pytest server/tests -q 和 node server/tests/test_reader.cjs。测试使用临时副本，不写真实文章。
+
 ### v2.2 阅读页等级与关联文章
 
 专题 Markdown 旁的同名 .meta.json 包含 priority（P0 或 P1）、event、workflow 和 sha256。构建时核对正文指纹，将等级和事件编号写入 priority、eventId。周期简讯只映射有序 eventIds。阅读页据此关联已发布的专题，保留原文中已存在的链接。

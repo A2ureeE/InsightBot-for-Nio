@@ -355,3 +355,61 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Article management */
+.adm-jump { display:flex; gap:12px 26px; flex-wrap:wrap; padding:22px 0; border-bottom:1px solid var(--rule); }
+.adm-jump a, #edit-open { color:var(--cobalt); font-size:14px; font-weight:600; text-decoration:none; }
+.adm-jump a:hover, #edit-open:hover { text-decoration:underline; }
+.adm-jump a:last-child { margin-left:auto; }
+.adm-section { scroll-margin-top:100px; }
+#adm-articles { padding-top:32px; }
+.adm-section-head { flex-wrap:wrap; gap:10px; }
+.adm-body button:disabled { opacity:.5; cursor:not-allowed; }
+.adm-body [hidden] { display:none !important; }
+.adm-body button:focus-visible, .adm-body a:focus-visible { outline:2px solid var(--cobalt); outline-offset:2px; }
+.edit-workspace { display:grid; grid-template-columns:minmax(230px, 30%) minmax(0, 1fr); border:1px solid var(--rule); background:#fff; }
+.edit-catalog { background:#f8f9fd; border-right:1px solid var(--rule); padding:18px; }
+#edit-search { margin:9px 0 14px; background:#fff; border-radius:6px; }
+.edit-list { max-height:560px; overflow:auto; overscroll-behavior:contain; }
+.edit-list button { display:block; width:100%; background:none; border:0; border-bottom:1px solid #e4e6ef; padding:14px 12px; text-align:left; cursor:pointer; color:#101835; }
+.edit-list button:hover { background:#f1f3ff; }
+.edit-list button[aria-pressed="true"] { background:#e9edff; box-shadow:inset 3px 0 var(--cobalt); }
+.edit-list strong { line-height:1.5; font:600 14px/1.55 var(--font-sans); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; }
+.edit-meta, .edit-list small, #edit-length, .edit-bottom span { color:#59637d; font: 12px/1.6 var(--font-sans); overflow-wrap:anywhere; }
+.edit-list small { display:block; margin-top:5px; }
+.edit-panel { min-width:0; padding:clamp(15px, 2.3vw, 30px); }
+.edit-heading, .edit-bottom, .edit-tools, .edit-mode { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.edit-heading, .edit-bottom { justify-content:space-between; }
+.edit-heading h3 { font-size:20px; margin:0; flex:1 1 230px; line-height:1.4; overflow-wrap:anywhere; }
+.edit-meta { margin-top:6px; }
+.edit-tools { margin:18px 0; }
+.edit-tools button,.edit-mode button { font: 600 13px var(--font-sans); padding:8px 12px; color:#303b67; background:none; border:1px solid #dce0ee; border-radius:6px; cursor:pointer; }
+.edit-tools button:hover, .edit-mode button:hover { background:#edf0fc; }
+.edit-mode { background:#f5f6fa; padding:6px; gap:4px; border:1px solid var(--rule); border-bottom:none; }
+.edit-mode button { border-color:transparent; }
+.edit-mode button[aria-pressed="true"] { background:white; border-color:#dce0ee; color:var(--cobalt); }
+#edit-length { margin-left:auto; margin-right:7px; }
+#edit-content, #edit-rendered { width:100%; display:block; height:clamp(340px,45vh,640px); border:1px solid var(--rule); background:white; overflow:auto; padding:20px; overscroll-behavior:contain; }
+#edit-content { font:14px/1.85 var(--font-mono),monospace; color:#14213d; resize:vertical; }
+#edit-content:focus { outline:1px solid var(--cobalt); }
+#edit-rendered { --r-ink:#101831; --r-soft:#5f6880; --r-line:#e4e6ef; overflow-wrap:anywhere; }
+#edit-rendered h1 { font:700 24px/1.5 var(--font-serif); margin-bottom:22px; }
+.edit-bottom { margin-top:16px; }
+.edit-bottom span { flex:1 1 200px; }
+.adm-table-wrap { max-height:440px; overflow:auto; }
+.adm-table thead { position:sticky; top:0; background:var(--sand-1); z-index:1; }
+@media (max-width:800px) {
+  .adm-header { position:static; gap:10px; padding:14px var(--gutter); }
+  .adm-header-right, .adm-header-left { gap:8px; }
+  .adm-header-right { width:100%; }
+  .adm-input--token { flex:1 1 110px; min-width:0; }
+  .adm-section { scroll-margin-top:10px; }
+  .adm-jump { gap:9px 16px; }
+  .adm-jump a:last-child { margin-left:0; }
+  .edit-workspace { display:block; }
+  .edit-catalog { border-right:none; border-bottom:1px solid var(--rule); }
+  .edit-list { max-height:170px; }
+  .edit-panel { padding:14px; }
+  .edit-tools button,.edit-mode button { padding:8px; }
+  #edit-content, #edit-rendered { padding:12px; }
+}

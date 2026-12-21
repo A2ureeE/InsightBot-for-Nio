@@ -21,6 +21,7 @@ META_KEYS = (
     "date",
     "publishedDate",
     "reportDate",
+    "priority",
     "isUpdated",
     "updatedDate",
     "title",

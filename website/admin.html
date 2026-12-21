@@ -11,8 +11,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261216g" />
-  <link rel="stylesheet" href="admin.css?v=20261216g" />
+  <link rel="stylesheet" href="styles.css?v=20261221d" />
+  <link rel="stylesheet" href="admin.css?v=20261221d" />
 </head>
 
 <body class="adm-body">
@@ -29,15 +29,62 @@
       <span id="adm-mode-badge" class="adm-badge adm-badge--warn">本地草稿 · 未发布</span>
     </div>
     <div class="adm-header-right">
-      <label class="adm-label" for="adm-token-input">X-Admin-Token</label>
+      <label class="adm-label" for="adm-token-input">管理员令牌</label>
       <input id="adm-token-input" class="adm-input adm-input--token" type="password" autocomplete="off"
         placeholder="留空 = 仅本地草稿" />
-      <button id="adm-token-save" class="pill pill--ghost" type="button">连接后端</button>
+      <button id="adm-token-save" class="pill pill--ghost" type="button">连接后台</button>
       <span id="adm-token-status" class="adm-status"></span>
     </div>
   </header>
 
   <main class="adm-main section-gutter">
+    <nav class="adm-jump" aria-label="后台导航">
+      <a href="#adm-articles">文章管理</a><a href="#adm-overview">数据总览</a><a href="#adm-metrics">首页数字</a>
+      <a href="#adm-featured">重点深析</a><a href="#adm-push">发布新稿</a><a href="#adm-queue">订阅队列</a>
+      <a href="./index.html" target="_blank" rel="noopener">打开知识库 ↗</a>
+    </nav>
+
+    <section id="adm-articles" class="adm-section" aria-labelledby="adm-article-heading">
+      <div class="adm-section-head">
+        <h2 id="adm-article-heading" class="section-heading section-heading--left">文章管理</h2>
+        <span id="adm-article-status" class="adm-status" role="status" aria-live="polite">正在载入文章…</span>
+      </div>
+      <hr class="hairline-rule" />
+      <div class="edit-workspace">
+        <div class="edit-catalog">
+          <label class="adm-label" for="edit-search">已发布文章　<span id="edit-count"></span></label>
+          <input class="adm-input" type="search" id="edit-search" placeholder="搜索标题、文件名、日期或等级" />
+          <div id="edit-list" class="edit-list" aria-label="文章列表"></div>
+        </div>
+        <div class="edit-panel">
+          <p id="edit-placeholder" class="adm-empty">选择一篇文章即可下载原稿或在线编辑。</p>
+          <div id="edit-current" hidden>
+            <div class="edit-heading"><h3 id="edit-title"></h3>
+              <a id="edit-open" target="_blank" rel="noopener">阅读页 ↗</a>
+            </div>
+            <div id="edit-file" class="edit-meta"></div>
+            <div class="edit-tools">
+              <button type="button" id="edit-download">↓ 下载原稿</button>
+              <button type="button" id="edit-upload">↑ 上传修改稿</button>
+              <input type="file" id="edit-upload-file" accept=".md,.markdown,text/markdown" hidden />
+              <button type="button" id="edit-export">导出草稿</button>
+              <button type="button" id="edit-reload">重新载入原稿</button>
+            </div>
+            <div class="edit-mode">
+              <button type="button" id="edit-write" aria-pressed="true">编辑 Markdown</button>
+              <button type="button" id="edit-preview" aria-pressed="false">预览</button>
+              <span id="edit-length"></span>
+            </div>
+            <textarea id="edit-content" aria-label="文章 Markdown 正文" spellcheck="false"></textarea>
+            <article id="edit-rendered" class="reader-prose" hidden></article>
+            <div class="edit-bottom">
+              <span id="edit-hint">上传只会载入草稿。确认发布后，原链接会显示 UPDATED。</span>
+              <button type="button" id="edit-save" class="pill pill--solid" disabled>发布更新</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
     <!-- 1. 数据总览 -->
     <section id="adm-overview" class="adm-section">
       <div class="adm-section-head">
@@ -89,11 +136,11 @@
       <hr class="hairline-rule" />
       <div class="adm-grid-2">
         <div class="adm-field">
-          <label class="adm-label" for="adm-metrics-date">date</label>
-          <input id="adm-metrics-date" class="adm-input" type="text" placeholder="YYYY-MM-DD" />
+          <label class="adm-label" for="adm-metrics-date">日期</label>
+          <input id="adm-metrics-date" class="adm-input" type="date" placeholder="YYYY-MM-DD" />
         </div>
         <div class="adm-field">
-          <label class="adm-label" for="adm-metrics-source">sourceReport</label>
+          <label class="adm-label" for="adm-metrics-source">来源报告</label>
           <input id="adm-metrics-source" class="adm-input" type="text" placeholder="来源报告文件名" />
         </div>
       </div>
@@ -101,7 +148,7 @@
       <div id="adm-metrics-preview" class="adm-metrics-preview"></div>
       <div class="adm-actions">
         <button id="adm-metrics-save" class="pill pill--solid" type="button">保存并发布</button>
-        <button id="adm-metrics-reset" class="pill pill--ghost" type="button">重置为线上值</button>
+        <button id="adm-metrics-reset" class="pill pill--ghost" type="button">重新载入</button>
         <button id="adm-metrics-export" class="pill pill--ghost" type="button">导出 JSON</button>
       </div>
     </section>
@@ -141,26 +188,26 @@
     <!-- 4. 手动推送文章 -->
     <section id="adm-push" class="adm-section">
       <div class="adm-section-head">
-        <h2 class="section-heading section-heading--left">手动推送文章</h2>
+        <h2 class="section-heading section-heading--left">发布新文章</h2>
         <span id="adm-push-status" class="adm-status"></span>
       </div>
       <hr class="hairline-rule" />
       <form id="adm-push-form" class="adm-form" novalidate>
         <div class="adm-grid-2">
           <div class="adm-field">
-            <label class="adm-label" for="adm-push-title">title</label>
+            <label class="adm-label" for="adm-push-title">文章标题</label>
             <input id="adm-push-title" class="adm-input" type="text" required />
           </div>
           <div class="adm-field">
-            <label class="adm-label" for="adm-push-date">date</label>
-            <input id="adm-push-date" class="adm-input" type="text" placeholder="YYYY-MM-DD" required />
+            <label class="adm-label" for="adm-push-date">日期</label>
+            <input id="adm-push-date" class="adm-input" type="date" placeholder="YYYY-MM-DD" required />
           </div>
           <div class="adm-field">
-            <label class="adm-label" for="adm-push-category">category</label>
+            <label class="adm-label" for="adm-push-category">分类</label>
             <input id="adm-push-category" class="adm-input" type="text" value="技术洞察" />
           </div>
           <div class="adm-field">
-            <label class="adm-label" for="adm-push-track">track</label>
+            <label class="adm-label" for="adm-push-track">赛道</label>
             <select id="adm-push-track" class="adm-input">
               <option value="daily">daily</option>
               <option value="soc">soc</option>
@@ -171,16 +218,16 @@
             </select>
           </div>
           <div class="adm-field">
-            <label class="adm-label" for="adm-push-filename">filename</label>
+            <label class="adm-label" for="adm-push-filename">文件名</label>
             <input id="adm-push-filename" class="adm-input" type="text" placeholder="2026-12-16_主题_report.md" />
           </div>
           <div class="adm-field">
-            <label class="adm-label" for="adm-push-summary">summary</label>
+            <label class="adm-label" for="adm-push-summary">摘要</label>
             <input id="adm-push-summary" class="adm-input" type="text" />
           </div>
         </div>
         <div class="adm-field">
-          <label class="adm-label" for="adm-push-content">content（Markdown）</label>
+          <label class="adm-label" for="adm-push-content">正文（Markdown）</label>
           <textarea id="adm-push-content" class="adm-input adm-textarea" rows="12"></textarea>
         </div>
         <div class="adm-actions">
@@ -199,16 +246,18 @@
       <ul id="adm-queue-list" class="adm-queue-list"></ul>
       <div class="adm-actions">
         <button id="adm-queue-export" class="pill pill--ghost" type="button">导出 JSON</button>
-        <button id="adm-queue-clear" class="pill pill--ghost" type="button">清空队列</button>
+        <button id="adm-queue-clear" class="pill pill--ghost" type="button">清除当前列表</button>
       </div>
     </section>
   </main>
 
-  <script src="data/reports.js?v=20261216g"></script>
-  <script src="data/daily_metrics.js?v=20261216g"></script>
-  <script src="data/featured_deep_dives.js?v=20261216g"></script>
-  <script src="admin-api.js?v=20261216g"></script>
-  <script src="admin.js?v=20261216g"></script>
+  <script src="data/reports.js?v=20261221d"></script>
+  <script src="data/daily_metrics.js?v=20261221d"></script>
+  <script src="data/featured_deep_dives.js?v=20261221d"></script>
+  <script src="admin-api.js?v=20261221d"></script>
+  <script src="app.js?v=20261221d"></script>
+  <script src="article-editor.js?v=20261221d"></script>
+  <script src="admin.js?v=20261221d"></script>
 </body>
 
 </html>

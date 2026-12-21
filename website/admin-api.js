@@ -61,6 +61,7 @@
         config.baseUrl + path,
         Object.assign(
           {
+            cache: "no-store",
             credentials: "same-origin",
             headers: {
               "Content-Type": "application/json",
@@ -96,7 +97,10 @@
           payload ? payload.data : null
         );
       }
-      if (!res.ok || !payload || payload.ok === false) return null;
+      if (!res.ok || !payload || payload.ok === false) {
+        if (payload?.message) return fail("remote", payload.error || "server_error", payload.message);
+        return null;
+      }
       return ok("remote", payload.data, payload.message);
     } catch (_) {
       return null;
@@ -171,6 +175,22 @@
     return ok("local", data.reports || [], "后端未接入，读取 data/reports.json");
   }
 
+  async function getArticle(id) {
+    if (config.token && !isFileProtocol) {
+      return (await remote("/api/admin/reports/" + encodeURIComponent(id))) ||
+        fail("remote", "offline", "无法读取后台原稿，请检查连接后重试");
+    }
+    const item = (await loadReportsSource()).reports.find(r => r.id === id);
+    return item ? ok("local", item) : fail("local", "missing", "本地索引中找不到文章");
+  }
+
+  async function updateArticle(id, revision, content) {
+    if (!revision || isFileProtocol || !config.token) return fail("local", "offline", "请先连接管理后台");
+    return (await remote("/api/admin/reports/" + encodeURIComponent(id), {
+      method:"PUT", body:JSON.stringify({revision, content})
+    })) || fail("remote", "offline", "未能确认保存结果，草稿已保留。请检查网络并核对原文");
+  }
+
   async function getDailyMetrics() {
     const res = await remote("/api/admin/daily-metrics");
     if (res) return res;
@@ -237,6 +257,9 @@
 
   async function getSubscriptionQueue() {
     const res = await remote("/api/admin/subscriptions?limit=500");
+    if (config.token && !isFileProtocol && !res?.ok) {
+      return res || fail("remote", "offline", "无法读取服务端队列，请重新连接");
+    }
     if (res && res.ok && res.data && Array.isArray(res.data.items)) {
       return ok(
         "remote",
@@ -260,10 +283,16 @@
 
   async function clearSubscriptionQueue(queueData) {
     const ids = (queueData && queueData.ids) || [];
+    if (config.token && !isFileProtocol && !ids.length)
+      return fail("remote", "missing_ids", "请先刷新服务端订阅列表");
+    if (ids.length && (!config.token || isFileProtocol))
+      return fail("remote", "offline", "清除服务端订阅前请重新连接后台");
     if (ids.length && config.token && !isFileProtocol) {
-      await Promise.all(
+      const results = await Promise.all(
         ids.map((id) => remote(`/api/admin/subscriptions/${id}`, { method: "DELETE" }))
       );
+      if (results.some(r => !r?.ok)) return fail("remote", "partial", "部分订阅未清除，请刷新后核对");
+      return ok("remote", { items: [] }, "已清除本页订阅");
     }
     try {
       localStorage.setItem(QUEUE_KEY, "[]");
@@ -285,6 +314,8 @@
     config,
     getStats,
     getReports,
+    getArticle,
+    updateArticle,
     getDailyMetrics,
     saveDailyMetrics,
     resetDailyMetrics,

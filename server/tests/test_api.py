@@ -270,3 +270,102 @@ def test_rate_limit(client):
     ]
     assert statuses[-1] == 429
     limiter_client.close()
+
+
+def article_target():
+    return next(r for r in json.loads((DATA_DIR/"reports.json").read_text())["reports"] if r.get("priority") == "P1")
+
+
+def test_article_edit_round_trip(client):
+    from datetime import datetime, timedelta, timezone
+    before = json.loads((DATA_DIR/"reports.json").read_text())
+    item = article_target()
+    route = "/api/admin/reports/" + item["id"]
+    assert client.get(route).status_code == 401
+    doc = client.get(route, headers=ADMIN).json()["data"]
+    src = _TMP_ROOT / "reports" / doc["relPath"]
+    assert doc["content"] == src.read_text()
+    untouched = {p:p.read_bytes() for p in DATA_DIR.iterdir() if p.name.startswith(("daily_", "featured_"))}
+    private = src.parent / "未发布私稿.md"
+    private.write_text("# 不得进入索引")
+    edit = dict(revision=doc["revision"], content="# 修改后文章\n\n这是一段重新编辑的正文。\n\n## 新章节\n\n**内容**")
+    assert client.put(route, json=edit).status_code == 401
+    assert client.put(route, headers=ADMIN, json=dict(edit, filename="other.md")).status_code == 400
+    assert client.put(route, headers=ADMIN, json=dict(edit, content="# 标题\n")).status_code == 400
+    res = client.put(route, headers=ADMIN, json=edit)
+    assert res.status_code == 200, res.text[:200]
+    result = res.json()["data"]
+    assert result["changed"] and result["isUpdated"] and result["title"] == "修改后文章"
+    assert result["updatedDate"] == datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+    assert result["revision"] != doc["revision"]
+    assert src.read_text() == edit["content"]
+    assert all(result[k] == item[k] for k in ("priority","track","date","publishedDate","relPath","id"))
+    assert client.put(route, headers=ADMIN, json=edit).status_code == 409
+    assert client.get("/api/admin/reports/no-such-doc", headers=ADMIN).status_code == 404
+    r = client.put(route, headers=ADMIN, json=dict(edit, revision=result["revision"]))
+    assert r.json()["data"]["changed"] is False
+    after = json.loads((DATA_DIR/"reports.json").read_text())
+    assert [x for x in before["reports"] if x["id"] != doc["id"]] == [x for x in after["reports"] if x["id"] != doc["id"]]
+    assert (DATA_DIR/"reports.js").read_text() == "window.__DC_REPORTS__ = "+(DATA_DIR/"reports.json").read_text()+";\n"
+    assert all(p.read_bytes()==b for p,b in untouched.items())
+    private.unlink()
+    from app.services import publisher
+    assert publisher.run_build()["ok"]
+    latest = client.get(route, headers=ADMIN).json()["data"]
+    assert latest["title"] == "修改后文章" and latest["isUpdated"] and latest["priority"] == "P1"
+
+
+def test_edit_failure_rolls_back(client, monkeypatch):
+    from app.services import publisher
+    record = article_target()
+    endpoint = "/api/admin/reports/" + record["id"]
+    item = client.get(endpoint, headers=ADMIN).json()["data"]
+    paths = [DATA_DIR/p for p in ("reports_manifest.json", "reports.js", "reports.json")]
+    paths.append(_TMP_ROOT/"reports"/item["relPath"])
+    snapshot = {p:p.read_bytes() for p in paths}
+    original = publisher.atomic_write_text
+    def fail_on_index(path, text):
+        if path.name == "reports.json":
+            raise OSError("simulated write failure")
+        original(path,text)
+    monkeypatch.setattr(publisher,"atomic_write_text",fail_on_index)
+    res = client.put(endpoint,headers=ADMIN,json=dict(revision=item["revision"],content="# 故障测试\n\n即将回滚。"))
+    assert res.status_code == 500
+    assert all(p.read_bytes() == b for p,b in snapshot.items())
+
+
+def test_edit_keeps_workflow_metadata(client):
+    import hashlib
+    item = next(r for r in json.loads((DATA_DIR/"reports.json").read_text())["reports"] if r.get("priority") == "P0")
+    endpoint = "/api/admin/reports/" + item["id"]
+    source = _TMP_ROOT / "reports" / item["relPath"]
+    sidecar = source.with_suffix(".meta.json")
+    meta = dict(priority="P0",event="d"*20,sha256=hashlib.sha256(source.read_bytes()).hexdigest(),workflow="2.2")
+    sidecar.write_text(json.dumps(meta))
+    from app.services import publisher
+    assert publisher.run_build()["ok"]
+    before = client.get(endpoint,headers=ADMIN).json()["data"]
+    edit = dict(revision=before["revision"],content=before["content"]+"\n\n新的验证说明。")
+    updated = client.put(endpoint,headers=ADMIN,json=edit).json()["data"]
+    assert updated["priority"]=="P0" and updated["eventId"] == "d"*20
+    marker = json.loads(sidecar.read_text())
+    assert marker["editedFrom"]==meta["sha256"] and marker["sha256"] == updated["revision"]
+
+
+def test_edited_bulletin_overview_is_not_an_event(client):
+    import hashlib
+    from app.services import publisher
+    day = "2026-12-20"
+    path = _TMP_ROOT / "reports"/day/(day+"_技术洞察日报.md")
+    path.parent.mkdir(exist_ok=True, parents=True)
+    header = "# 日报\n\n> **今日导语** 新技术。\n\n## 今日一览\n\n[第一项](#brief-1)\n\n"
+    path.write_text(header+"## 甲\n\n原文\n\n## 乙\n\n详情")
+    meta = dict(events=["a"*20,"b"*20],sha256=hashlib.sha256(path.read_bytes()).hexdigest(),workflow="2.2")
+    path.with_suffix(".meta.json").write_text(json.dumps(meta))
+    assert publisher.run_build()["ok"]
+    endpoint = "/api/admin/reports/"+path.stem
+    article = client.get(endpoint,headers=ADMIN).json()["data"]
+    res = client.put(endpoint,headers=ADMIN,json=dict(revision=article["revision"],content=header+"## 乙\n\n新说明\n\n## 甲\n\n修订"))
+    assert res.status_code == 200
+    edited = res.json()["data"]
+    assert edited["eventIds"] == ["b"*20,"a"*20] and edited["isUpdated"]

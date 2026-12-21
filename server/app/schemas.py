@@ -63,3 +63,9 @@ class ReportCreate(BaseModel):
     category: str = "技术洞察"
     track: str = "daily"
     summary: str = ""
+
+
+class ArticleUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: str
+    content: str

@@ -62,7 +62,7 @@ def extract_title_and_summary(md: str, fallback: str) -> tuple[str, str]:
         s = line.strip()
         if s.startswith(">"):
             cleaned = strip_md_inline(s.lstrip("> "))
-            cleaned = re.sub(r"^(?:今日速览|导读)[：:\s]*", "", cleaned)
+            cleaned = re.sub(r"^(?:今日速览|今日导语|本周导语|本月导语|核心要闻|导读)[：:\s]*", "", cleaned)
             if len(cleaned) >= 24:
                 return title, cleaned[:160] + ("…" if len(cleaned) > 160 else "")
 
@@ -117,7 +117,7 @@ def article_metadata(path: Path, override: dict) -> dict:
             return {}
     if re.search(r"_技术洞察[日周月]报\.md$", path.name):
         events = meta.get("events")
-        if isinstance(events, list) and all(isinstance(x, str) and re.fullmatch("[a-f0-9]{20}", x) for x in events):
+        if isinstance(events, list) and all(isinstance(x, str) and (not x or re.fullmatch("[a-f0-9]{20}", x)) for x in events):
             return {"eventIds": events}
         return {}
     priority = meta.get("priority") if meta else (override.get("priority") if isinstance(override, dict) else None)

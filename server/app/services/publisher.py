@@ -220,6 +220,8 @@ def publish_report(payload: Dict[str, Any]) -> Dict[str, Any]:
 
     target = config.REPORTS_DIR / report_date / filename
     with publish_lock():
+        if target.exists() or any(r.get("filename") == filename for r in reports_service.list_reports()):
+            raise ApiError(409, "article_exists", "文件名已存在，请在文章管理中选择原文进行更新")
         target.parent.mkdir(parents=True, exist_ok=True)
         original = target.read_text(encoding="utf-8") if target.exists() else None
         atomic_write_text(target, content)

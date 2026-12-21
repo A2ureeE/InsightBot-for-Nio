@@ -9,8 +9,8 @@ from fastapi import APIRouter, Depends, Query
 
 from .. import config, security
 from ..errors import ApiError, envelope
-from ..schemas import DailyMetricsPayload, FeaturedPayload, ReportCreate
-from ..services import publisher
+from ..schemas import DailyMetricsPayload, FeaturedPayload, ReportCreate, ArticleUpdate
+from ..services import publisher, article_edits
 from ..services import reports as reports_service
 from ..services import stats as stats_service
 from ..services import subscriptions as subscriptions_service
@@ -59,6 +59,17 @@ def put_featured(body: FeaturedPayload) -> Dict[str, Any]:
 @router.get("/reports")
 def get_reports() -> Dict[str, Any]:
     return envelope(data=reports_service.list_reports_meta())
+
+
+@router.get("/reports/{report_id}")
+def get_article(report_id: str) -> Dict[str, Any]:
+    return envelope(data=article_edits.get_article(report_id))
+
+
+@router.put("/reports/{report_id}")
+def put_article(report_id: str, body: ArticleUpdate) -> Dict[str, Any]:
+    result = article_edits.update_article(report_id, body.revision, body.content)
+    return envelope(data=result, message="已更新并重新渲染" if result["changed"] else "正文无变化")
 
 
 @router.post("/reports")

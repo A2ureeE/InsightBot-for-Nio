@@ -278,7 +278,9 @@
       $("adm-metrics-date").value = res.data.date || "";
       $("adm-metrics-source").value = res.data.sourceReport || "";
       renderMetricsEditors(res.data);
-      setStatus("adm-metrics-status", `已重置为线上值 · ${nowClock()}`);
+      setStatus("adm-metrics-status", `已重新载入 · ${nowClock()}`);
+    } else {
+      setStatus("adm-metrics-status", res.message || "载入失败，已保留表单", true);
     }
   }
 
@@ -312,6 +314,11 @@
         const report = state.reports.find((r) => r.id === box.dataset.reportId);
         if (!report) return;
         if (box.checked) {
+          if (state.featured.length >= 4) {
+            box.checked = false;
+            setStatus("adm-featured-status", "已选满 4 条，请先移除一条", true);
+            return;
+          }
           state.featured.push({
             num: String(state.featured.length + 1).padStart(2, "0"),
             brand: report.title,
@@ -391,7 +398,14 @@
         el.addEventListener("input", () => {
           state.featured[idx][el.dataset.field] = el.value;
         });
-        el.addEventListener("change", () => renderFeaturedList());
+        if (el.dataset.field === "match") el.addEventListener("change", () => {
+          const hit = matchReport(el.value);
+          const badge = card.querySelector(".adm-match-badge");
+          badge.textContent = hit ? "命中 " + hit.title : "未匹配文章";
+          badge.classList.toggle("adm-badge--ok", !!hit);
+          badge.classList.toggle("adm-badge--warn", !hit);
+          renderPicker();
+        });
       });
       card.querySelector('[data-remove="1"]')?.addEventListener("click", () => {
         state.featured.splice(idx, 1);
@@ -479,7 +493,8 @@
     }
     if (!report.content.trim()) return setStatus("adm-push-status", "content 不能为空", true);
 
-    const res = await window.AdminAPI.publishReport(report);
+    $("adm-push-submit").disabled = true;
+    const res = await window.AdminAPI.publishReport(report).finally(() => { $("adm-push-submit").disabled = false; });
     if (!res.ok) {
       setStatus("adm-push-status", res.message || "推送失败", true);
       return;
@@ -497,6 +512,7 @@
     const res = await window.AdminAPI.getReports();
     state.reports = Array.isArray(res.data) ? res.data : [];
     renderPicker();
+    await window.ArticleEditor.setReports(state.reports, res.mode === "remote");
   }
 
   /* ------------------------------ 5. 订阅队列 ------------------------------ */
@@ -521,6 +537,12 @@
 
   async function loadQueue() {
     const res = await window.AdminAPI.getSubscriptionQueue();
+    if (!res.ok) {
+      setStatus("adm-queue-status", res.message || "队列读取失败", true);
+      $("adm-queue-clear").disabled = true;
+      return;
+    }
+    $("adm-queue-clear").disabled = false;
     state.queue = res.data || { exportedAt: new Date().toISOString(), type: "subscription_queue", items: [] };
     renderQueue();
     setStatus(
@@ -530,12 +552,17 @@
   }
 
   async function clearQueue() {
-    if (!window.confirm("确认清空订阅队列？")) return;
+    if (!state.queue.items?.length) return;
+    if (!window.confirm(`确认清除当前列表中的 ${state.queue.items.length} 条订阅？`)) return;
     const res = await window.AdminAPI.clearSubscriptionQueue(state.queue);
+    if (!res.ok) {
+      await loadQueue();
+      setStatus("adm-queue-status", res.message, true);
+      return;
+    }
     state.queue = { exportedAt: new Date().toISOString(), type: "subscription_queue", items: [] };
     renderQueue();
-    setStatus("adm-queue-status", `${res.message || "队列已清空"} · ${nowClock()}`);
-    await loadOverview();
+    await Promise.all([loadQueue(), loadOverview()]);
   }
 
   /* ------------------------------ 初始化 ------------------------------ */
@@ -545,12 +572,27 @@
     await Promise.all([loadOverview(), loadMetrics(), loadFeatured(), loadQueue()]);
   }
 
+  function bindAction(button, action) {
+    button.addEventListener("click", async () => {
+      if (button.disabled) return;
+      button.disabled = true;
+      button.setAttribute("aria-busy", "true");
+      try {
+        await action();
+      } finally {
+        button.disabled = false;
+        button.removeAttribute("aria-busy");
+      }
+    });
+  }
+
   function initToken() {
     const input = $("adm-token-input");
     const save = $("adm-token-save");
     if (!input || !save) return;
     input.value = window.AdminAPI.config.token;
-    save.addEventListener("click", async () => {
+    input.addEventListener("keydown", e => { if (e.key === "Enter") save.click(); });
+    bindAction(save, async () => {
       window.AdminAPI.config.token = input.value.trim();
       const res = await window.AdminAPI.getStats();
       if (res.ok && res.mode === "remote") {
@@ -568,12 +610,15 @@
 
   function init() {
     initToken();
-    $("adm-metrics-save")?.addEventListener("click", saveMetrics);
-    $("adm-metrics-reset")?.addEventListener("click", resetMetrics);
+    window.ArticleEditor.init(async () => {
+      await Promise.all([loadPickerSource(), loadOverview()]);
+    });
+    bindAction($("adm-metrics-save"), saveMetrics);
+    bindAction($("adm-metrics-reset"), resetMetrics);
     $("adm-metrics-export")?.addEventListener("click", () =>
       window.AdminAPI.exportJSON("daily_metrics.json", metricsPayloadFromForm())
     );
-    $("adm-featured-push")?.addEventListener("click", pushFeatured);
+    bindAction($("adm-featured-push"), pushFeatured);
     $("adm-featured-export")?.addEventListener("click", () =>
       window.AdminAPI.exportJSON("featured_deep_dives.json", {
         updatedAt: new Date().toISOString().slice(0, 10),
@@ -589,7 +634,7 @@
         items: state.queue.items || [],
       })
     );
-    $("adm-queue-clear")?.addEventListener("click", clearQueue);
+    bindAction($("adm-queue-clear"), clearQueue);
     refreshAll();
   }
 
