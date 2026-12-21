@@ -98,169 +98,169 @@
   const FLOWCHART_NODES = {
     "fc-user": {
       id: "fc-user",
-      title: "用户请求（【调研BOT】）",
-      badge: "ENTRY",
-      summary: "支持「单主题深度调研」与「周期日报 / 周报 / 月报全量规划」两类触发指令。",
-      io: "输入：自然语言口令 + 时间锚点 / 主题关键词 → 输出：标准化 Args 触发编排器",
-      scripts: "dc-insight-workflow / SKILL.md 入口门控",
-      network: "仅用户交互入口",
-      hops: [{ target: "fc-master", label: "组装 Args 启动总控编排" }],
+      title: "用户指令（【调研BOT】）",
+      badge: "入口",
+      summary: "支持两类触发：指定单个技术主题做深度调研，或按日期出日报、周报、月报。",
+      io: "输入：自然语言问题或日期指令 → 输出：整理成标准参数交给总控流程",
+      scripts: "入口规则：dc-insight-workflow/SKILL.md",
+      network: "仅接收用户需求，不直接执行搜索",
+      hops: [{ target: "fc-master", label: "启动总控调度" }],
     },
     "fc-master": {
       id: "fc-master",
-      title: "母 Agent · 极简总控编排器",
-      badge: "ORCHESTRATOR",
-      summary: "仅负责纵向调度 Workflow、控制队列进度与传递磁盘文件路径，绝不在主会话直接搜索或写稿。",
-      io: "输入：Args (mode=full | single) → 输出：为每步派发零历史子 Agent 并推进状态机",
-      scripts: "tech_insight_pipeline.py（云端宿主 / 本地大模型零改动共用）",
-      network: "不直接联网采集",
+      title: "总控调度",
+      badge: "主流程",
+      summary: "只负责按顺序推进任务和传递本地文件路径，自己不直接搜网页也不写报告，避免单次对话越滚越大。",
+      io: "输入：运行模式（全量汇总 / 单主题）→ 输出：逐个拉起干净的独立步骤执行",
+      scripts: "调度脚本：tech_insight_pipeline.py",
+      network: "不联网，只做步骤流转",
       hops: [
-        { target: "fc-planner", label: "周期汇总：派发 Planner 多轨扫描" },
-        { target: "fc-retriever", label: "单主题直通：跳过规划直接检索去重" },
+        { target: "fc-planner", label: "周期汇总：先做多赛道选题扫描" },
+        { target: "fc-retriever", label: "单主题：跳过扫描，直接查重" },
       ],
     },
     "fc-planner": {
       id: "fc-planner",
-      title: "子Agent: Planner（多轨并发规划）",
-      badge: "SKILL · PHASE 1",
-      summary: "按 tracks.json 并发启动 N 个 Track-Worker 模糊扫网，经真实日期核验与 P0/P1/P2 分级后合并成规划单。",
-      io: "输入：time_anchor + 赛道模板 → 输出：<时间窗>_洞察规划.json",
-      scripts: "trim_search.py · merge_plan.py（7 天窗口 ≥2 实体重合归并）",
-      network: "联网：MCP WebSearch (depth:fast, fetch_top_n:0)",
-      hops: [{ target: "fc-queue", label: "规划单 JSON 写入磁盘队列" }],
+      title: "选题扫描",
+      badge: "步骤 1",
+      summary: "按芯片、大模型、车用 OS、整车 OTA 等赛道并行搜集近期新闻，核对真实发布日期后排出优先级（P0/P1/P2）。",
+      io: "输入：时间范围与赛道清单 → 输出：结构化的选题规划 JSON",
+      scripts: "去重与合并：trim_search.py、merge_plan.py",
+      network: "联网：仅拉取搜索摘要，不抓全文",
+      hops: [{ target: "fc-queue", label: "将选题清单写入本地任务队列" }],
     },
     "fc-queue": {
       id: "fc-queue",
-      title: "磁盘队列 · batch_queue",
-      badge: "FILE BUS HUB",
-      summary: "系统核心状态总线：维护 pending / in_progress / done / failed / skipped 状态与跨日 Pending 观察池（TTL 14天）。",
-      io: "输入：规划单 JSON / 终审回执 → 输出：逐条任务派发 & verify-complete 完备校验",
-      scripts: "batch_queue.py（init / next / mark / verify-complete / audit-dirs）",
-      network: "纯本地磁盘 JSON 状态机",
+      title: "本地任务队列",
+      badge: "状态记录",
+      summary: "把待处理、进行中、已完成和待观察的事件全部记在本地 JSON 里。即使中途中断，下次也能接着断点继续跑。",
+      io: "输入：选题清单或审稿结果 → 输出：逐条派发任务，全部完成后触发汇总",
+      scripts: "队列工具：batch_queue.py",
+      network: "纯本地读写",
       hops: [
-        { target: "fc-retriever", label: "逐条领取任务 (P0/P1/P2 全量)" },
-        { target: "fc-summary", label: "全部完成 verify-complete 通过" },
+        { target: "fc-retriever", label: "按优先级逐条领取事件" },
+        { target: "fc-summary", label: "所有事件核验完毕 → 合编周期报告" },
       ],
     },
     "fc-retriever": {
       id: "fc-retriever",
-      title: "子Agent: Retriever（去重与更新探针）",
-      badge: "SKILL · PHASE 2a",
-      summary: "先以零 Token 脚本扫描本地历史知识库；命中且无新进展直接复用跳过，否则探测新进展并放行采集。",
-      io: "输入：事件关键词 + kb_dir → 输出：SKIP_UP_TO_DATE 或进入多轨公网采集",
-      scripts: "local_dedup.py（本地库预检）",
-      network: "仅在命中本地旧记录时轻探更新",
+      title: "本地查重",
+      badge: "步骤 2a",
+      summary: "先查本地知识库里是否已经分析过同一件事。如果已有报告且网上没有实质新进展，直接复用旧结果跳过采集。",
+      io: "输入：事件关键词与本地目录 → 输出：跳过复用，或放行进入联网采编",
+      scripts: "本地查重：local_dedup.py",
+      network: "仅在命中旧报告时轻探一次是否有更新",
       hops: [
-        { target: "fc-researcher", label: "新事件 / 有增量更新 → 派发并行采集" },
-        { target: "fc-queue", label: "无新进展 → 标记 skipped 归还队列" },
+        { target: "fc-researcher", label: "新事件或有重要更新 → 开始抓原文" },
+        { target: "fc-queue", label: "无新进展 → 标记跳过并归还队列" },
       ],
     },
     "fc-researcher": {
       id: "fc-researcher",
-      title: "子Agent群: Researcher × 1~3",
-      badge: "SKILL · PHASE 2b",
-      summary: "按优先级拆解并行视角（P2=1 轨 / P1=2 轨 / P0=3 轨），独立抓取并去噪落盘为单篇 Doc-XX 文献。",
-      io: "输入：分视角检索词 → 输出：Doc-01..Doc-NN_*.md + _failures.md",
-      scripts: "fetch_to_md.py · normalize_md_images.py（正文不进模型上下文）",
-      network: "联网：MCP WebSearch + L0–L5 分级降级抓取",
-      hops: [{ target: "fc-gate1", label: "单篇 .md 落盘后提交写前门禁" }],
+      title: "多角度采编",
+      badge: "步骤 2b",
+      summary: "按重要程度拆成 1 到 3 个视角并行搜索（如官网公告、媒体拆解、技术论文），抓取网页后剥离广告并保存为本地文本。",
+      io: "输入：检索关键词 → 输出：带编号的原文文件（Doc-01..NN）",
+      scripts: "抓取与去噪：fetch_to_md.py、normalize_md_images.py",
+      network: "联网：按 L0–L5 阶梯抓取公开网页，不绕过验证码",
+      hops: [{ target: "fc-gate1", label: "原文落盘后送交写前把关" }],
     },
     "fc-gate1": {
       id: "fc-gate1",
-      title: "子Agent: Pre-Writer Gate（写前门禁）",
-      badge: "GATE · PHASE 2c",
-      summary: "结合机械数量/域名阈值与语义深度做出四态裁决；放行前为 P0/P1 提炼核心技术命题导引 _tech_brief.md。",
-      io: "输入：事件目录 Doc-XX 清单 → 输出：ALLOW_WRITER / 补采 / 0文献拦截",
-      scripts: "check_docs.py（URL 去重、Doc-XX 归一化与 P0/P1/P2 门槛校验）",
-      network: "不联网，仅做证据审阅",
+      title: "写前把关",
+      badge: "把关 1",
+      summary: "检查抓回来的原文篇数、来源域名是否足够，以及有没有真实技术细节。对重点事件先提炼出写作提纲，防止写成产品宣传稿。",
+      io: "输入：本地原文目录 → 输出：放行写作 / 要求补采 / 资料不足拦截",
+      scripts: "阈值校验：check_docs.py（去重与统一编号）",
+      network: "不联网，只审阅本地原文",
       hops: [
-        { target: "fc-writer", label: "放行 + _tech_brief.md → 进入离线写作" },
-        { target: "fc-deep", label: "深度不足 → 派发 Deep-Researcher 补采" },
-        { target: "fc-queue", label: "0 有效文献拦截 → mark pending / failed" },
+        { target: "fc-writer", label: "资料充足 → 带提纲进入离线写稿" },
+        { target: "fc-deep", label: "缺少底层细节 → 派去定向补采" },
+        { target: "fc-queue", label: "0 篇有效原文 → 拦截并记入待观察" },
       ],
     },
     "fc-deep": {
       id: "fc-deep",
-      title: "子Agent: Deep-Researcher（深度补采）",
-      badge: "SKILL · PHASE 2c+",
-      summary: "当门禁判定仅有单源通稿或缺乏底层硬件/协议机制时，按缺失视角定向补采并顺延追加 Doc-XX 编号。",
-      io: "输入：missing_angles + follow_up_queries + exclude_domains → 输出：追加 Doc-XX",
-      scripts: "fetch_to_md.py · check_docs.py",
-      network: "联网：MCP WebSearch（排除已饱和域名）",
-      hops: [{ target: "fc-gate1", label: "追加文献后重回 Pre-Writer Gate 复检" }],
+      title: "定向补采",
+      badge: "写前补采",
+      summary: "如果初采只有官方通稿、缺关键参数或对比视角，专门针对缺口问题再搜一轮，并顺延追加编号。",
+      io: "输入：缺失的视角问题 → 输出：追加新的 Doc-XX 原文",
+      scripts: "抓取校验：fetch_to_md.py、check_docs.py",
+      network: "联网：排除已抓过的域名，定向找一手出处",
+      hops: [{ target: "fc-gate1", label: "补采完成后重新回到写前把关" }],
     },
     "fc-writer": {
       id: "fc-writer",
-      title: "子Agent: Writer（严格离线成稿）",
-      badge: "OFFLINE · PHASE 3",
-      summary: "全程禁止联网与编造；通过 Map-Reduce 按需抽读文献段落与已核验插图，撰写克制工程报告并强制 [Doc-XX] 上标引用。",
-      io: "输入：_tech_brief.md + Doc-XX 索引 → 输出：reports/<日期>/<主题>_report.md",
-      scripts: "parse_docs.py（索引 / 配图 / 分段正文按需抽读）",
-      network: "严格离线 · 禁止联网（防外部指令注入）",
-      hops: [{ target: "fc-polish", label: "输出初稿 _report.md 进入规范润色" }],
+      title: "离线写稿",
+      badge: "步骤 3（严格离线）",
+      summary: "这一步完全断网，只允许读取本地保存的原文分段和已核验配图，逐句标注出处编号，未公开的参数直接写明边界。",
+      io: "输入：写作提纲 + 原文分段索引 → 输出：单事件技术分析初稿",
+      scripts: "分段读取：parse_docs.py",
+      network: "严格离线（隔离公网页面，防止提示词干扰）",
+      hops: [{ target: "fc-polish", label: "初稿完成 → 送交文字润色" }],
     },
     "fc-polish": {
       id: "fc-polish",
-      title: "子Agent: Polish（规范与去模板润色）",
-      badge: "SKILL · PHASE 3b",
-      summary: "执行 1 次 humanizer-zh 标准化润色，清除空洞套话与营销腔，同时保证所有事实口径、数据与 [Doc-XX] 引用零改动。",
-      io: "输入：初稿 _report.md → 输出：润色后 _report.md",
-      scripts: "humanizer-zh 写作规范约束",
+      title: "文字润色",
+      badge: "步骤 3b",
+      summary: "去掉空洞的套话和营销修饰语，让行文更平实自然；同时要求数字、技术判断和出处编号一处都不准改。",
+      io: "输入：报告初稿 → 输出：润色后的报告正文",
+      scripts: "行文规范：humanizer-zh",
       network: "严格离线",
-      hops: [{ target: "fc-verifier", label: "送入写后终审校验" }],
+      hops: [{ target: "fc-verifier", label: "润色完成 → 送交终审校对" }],
     },
     "fc-verifier": {
       id: "fc-verifier",
-      title: "子Agent: Verifier（写后终审闭环）",
-      badge: "GATE · PHASE 4",
-      summary: "先跑静态 Lint 查幽灵引用与格式违规，再核对原文事实，输出四态路由（受回环上限与 0 新增饱和熔断保护）。",
-      io: "输入：_report.md + Doc-XX 索引 → 输出：PASS / REWRITE_ONLY / NEED_MORE_RESEARCH",
-      scripts: "verify_lint.py（幽灵引用 / 标题深度 / 黑名单词 / 未核验图片）",
-      network: "不联网，只做审稿与路由",
+      title: "终审校对",
+      badge: "把关 2",
+      summary: "先用脚本检查有没有漏标出处、错用图片或违规用词，再逐条对照本地原文核对事实，决定放行、退回改写还是再补搜一次。",
+      io: "输入：正文 + 原文索引 → 输出：通过 / 退回修改 / 补搜缺口",
+      scripts: "格式核验：verify_lint.py",
+      network: "不联网，只做对照核验",
       hops: [
-        { target: "fc-queue", label: "PASS / PASS_WITH_GAPS → 核验报告入队" },
-        { target: "fc-writer", label: "REWRITE_ONLY → 携行级指令退回定点修订" },
-        { target: "fc-hook", label: "NEED_MORE_RESEARCH → 触发定向追搜" },
+        { target: "fc-queue", label: "核验通过 → 报告正式入库" },
+        { target: "fc-writer", label: "表述有偏差 → 按行号退回修改（限 1 次）" },
+        { target: "fc-hook", label: "关键参数缺失 → 触发缺口追搜" },
       ],
     },
     "fc-hook": {
       id: "fc-hook",
-      title: "子Agent: Hook-Researcher（定向追搜）",
-      badge: "SKILL · PHASE 4+",
-      summary: "根据终审指出的具体参数或机理缺口，提取文章关键词执行定向追搜；若 0 新增立即触发饱和熔断。",
-      io: "输入：research_hook (gap_questions + exclude_domains) → 输出：新增 Doc-XX",
-      scripts: "fetch_to_md.py · check_docs.py",
-      network: "联网：MCP WebSearch（受回环预算约束）",
-      hops: [{ target: "fc-writer", label: "新增 Doc-XX 交 Writer 增量融合" }],
+      title: "缺口追搜",
+      badge: "写后补搜",
+      summary: "根据终审指出的具体问题去公网定向追查。如果追搜后仍没有新发现，流程会自动停止并在文末客观说明缺口，避免死循环。",
+      io: "输入：具体缺口问题清单 → 输出：追加新原文（或 0 新增直接收尾）",
+      scripts: "抓取校验：fetch_to_md.py、check_docs.py",
+      network: "联网：受最大重试次数限制",
+      hops: [{ target: "fc-writer", label: "拿到新原文 → 交回写稿步骤补充" }],
     },
     "fc-summary": {
       id: "fc-summary",
-      title: "子Agent: Summary-Writer（汇总可选）",
-      badge: "SKILL · SUMMARY",
-      summary: "仅在周期全量批次 verify-complete 通过后按需触发，基于已验独立 _report.md 汇编日报 / 周报 / 月报综述。",
-      io: "输入：同批已核验独立 _report.md 摘要 → 输出：技术洞察日报/周报/月报.md",
-      scripts: "parse_docs.py --report-summaries",
+      title: "周期汇总",
+      badge: "可选步骤",
+      summary: "当天的所有单篇报告全部通过终审后，再把它们按赛道与重点洞察汇编成当天的日报或周报、月报总览。",
+      io: "输入：同批已核验报告摘要 → 输出：技术洞察日报 / 周报 / 月报",
+      scripts: "摘要汇总：parse_docs.py --report-summaries",
       network: "严格离线",
-      hops: [{ target: "fc-publisher", label: "送入网站自动发布器" }],
+      hops: [{ target: "fc-publisher", label: "汇总完成后送交网页发布" }],
     },
     "fc-publisher": {
       id: "fc-publisher",
-      title: "子Agent: Website-Publisher（门户发布）",
-      badge: "SKILL · PHASE 5",
-      summary: "严格按 preflight → merge-manifest → 更新指标卡与深析轮播 → build-and-verify 顺序同步网站数据。",
-      io: "输入：已验报告清单 + publish_scope → 输出：website/data/*.json + .js 镜像",
-      scripts: "publish_website.py · build.py（全量跳转与枚举校验）",
+      title: "网页发布",
+      badge: "步骤 5",
+      summary: "从报告里提炼首页的 4 个关键数字卡片和重点深析轮播，生成实时 JSON 与离线镜像文件，并校验所有页面跳转。",
+      io: "输入：已核验报告清单 → 输出：website/data/*.json 与 .js 镜像",
+      scripts: "发布校验：publish_website.py、build.py",
       network: "纯本地构建与校验",
-      hops: [{ target: "fc-out", label: "校验 ok: true 完成最终交付" }],
+      hops: [{ target: "fc-out", label: "校验全部通过 → 完成上线" }],
     },
     "fc-out": {
       id: "fc-out",
-      title: "最终交付 · 知识库上线",
-      badge: "DELIVERY",
-      summary: "产出单事件独立洞察报告、可选周期汇总报告及 DC INSIGHT 门户实时更新，全程保留 [Doc-XX] 证据链。",
-      io: "交付物：reports/<日期>/*_report.md + DC INSIGHT 知识库门户",
-      scripts: "HTTP no-store 实时加载 / file:// 离线 .js 镜像可用",
-      network: "端到端闭环完成",
+      title: "读者可见",
+      badge: "交付完成",
+      summary: "Markdown 原报告与知识库网页同步更新，读者可在线检索、阅读全文，也可把未收录的课题加入后续订阅队列。",
+      io: "最终产出：独立专题报告 + 周期日报 + 门户实时更新",
+      scripts: "支持 HTTP 实时读取与双击 HTML 离线打开",
+      network: "全流程闭环完成",
       hops: [],
     },
   };
@@ -268,14 +268,14 @@
   const FLOWCHART_SCENARIOS = {
     all: {
       label: "全景视图",
-      desc: "完整呈现母 Agent 总控、磁盘队列中枢、MCP 联网采集群、离线写作区及双门禁回环。",
+      desc: "展示从选题、查重、抓原文、两道把关到离线写稿和发布上线的完整分工。",
       traceOrder: ["fc-user", "fc-master", "fc-planner", "fc-queue", "fc-retriever", "fc-researcher", "fc-gate1", "fc-writer", "fc-polish", "fc-verifier", "fc-queue", "fc-summary", "fc-publisher", "fc-out"],
       nodes: null,
       edges: null,
     },
     happy: {
-      label: "标准主链路（成稿 → 发布）",
-      desc: "周期规划入队后逐条去重、多轨采集落盘、通过写前门禁与离线写作润色、终审 PASS 并汇总结算上线。",
+      label: "标准主链路",
+      desc: "选题入队后逐条查重、抓取原文、通过写前把关并离线成稿润色，终审通过后汇总发布。",
       traceOrder: ["fc-user", "fc-master", "fc-planner", "fc-queue", "fc-retriever", "fc-researcher", "fc-gate1", "fc-writer", "fc-polish", "fc-verifier", "fc-summary", "fc-publisher", "fc-out"],
       nodes: ["fc-user", "fc-master", "fc-planner", "fc-queue", "fc-retriever", "fc-researcher", "fc-gate1", "fc-writer", "fc-polish", "fc-verifier", "fc-summary", "fc-publisher", "fc-out"],
       edges: ["e-user-master", "e-master-planner", "e-planner-queue", "e-queue-retriever", "e-retriever-researcher", "e-researcher-gate1", "e-gate1-writer", "e-writer-polish", "e-polish-verifier", "e-verifier-queue", "e-queue-summary", "e-summary-publisher", "e-publisher-out"],
@@ -283,23 +283,23 @@
     },
     skip: {
       label: "本地命中跳过",
-      desc: "Retriever 经 local_dedup.py 扫描知识库命中已有覆盖且无实质新进展，直接标记 skipped 归还队列，零采集开销。",
+      desc: "本地查重发现知识库已有覆盖且无实质新动态，直接跳过抓网和写稿，节省时间与开销。",
       traceOrder: ["fc-queue", "fc-retriever", "fc-queue"],
       nodes: ["fc-queue", "fc-retriever"],
       edges: ["e-queue-retriever", "e-retriever-skip"],
       tone: "amber",
     },
     pre_gate: {
-      label: "写前补采 & 0文献拦截",
-      desc: "写前门禁检出深度不足时派发 Deep-Researcher 追加 Doc-XX 再复检；若有效文献为 0 则直接拦截入 Pending 池。",
+      label: "写前补采与拦截",
+      desc: "资料太薄时退回定向补采，拿够一手来源再写；如果完全找不到有效原文则直接拦截，绝不硬编。",
       traceOrder: ["fc-researcher", "fc-gate1", "fc-deep", "fc-gate1", "fc-queue"],
       nodes: ["fc-researcher", "fc-gate1", "fc-deep", "fc-queue"],
       edges: ["e-researcher-gate1", "e-gate1-deep", "e-deep-gate1", "e-gate1-reject"],
       tone: "amber",
     },
     verify_loop: {
-      label: "终审自进化回环",
-      desc: "终审支持两条有界回环：REWRITE_ONLY 退回写手定点改写；NEED_MORE_RESEARCH 触发 Hook-Researcher 追搜再增量融合。",
+      label: "终审退回与补搜",
+      desc: "写完如果发现表述偏差可退回改写；若缺关键参数则追搜一轮再补充，次数受严格上限约束。",
       traceOrder: ["fc-writer", "fc-polish", "fc-verifier", "fc-hook", "fc-writer", "fc-verifier"],
       nodes: ["fc-writer", "fc-polish", "fc-verifier", "fc-hook"],
       edges: ["e-writer-polish", "e-polish-verifier", "e-verifier-rewrite", "e-verifier-hook", "e-hook-writer"],
@@ -307,7 +307,7 @@
     },
     single: {
       label: "单主题直通",
-      desc: "针对「【调研BOT】输出报告：xxx」，母 Agent 跳过规划阶段直接派发 Retriever，经单条采集、双门禁后直接发布入库。",
+      desc: "针对指定单一主题的调研请求，跳过全赛道选题扫描，直接进入查重、采编、把关并直发入库。",
       traceOrder: ["fc-user", "fc-master", "fc-retriever", "fc-researcher", "fc-gate1", "fc-writer", "fc-polish", "fc-verifier", "fc-publisher", "fc-out"],
       nodes: ["fc-user", "fc-master", "fc-retriever", "fc-researcher", "fc-gate1", "fc-writer", "fc-polish", "fc-verifier", "fc-queue", "fc-publisher", "fc-out"],
       edges: ["e-user-master", "e-master-retriever", "e-retriever-researcher", "e-researcher-gate1", "e-gate1-writer", "e-writer-polish", "e-polish-verifier", "e-verifier-queue", "e-queue-summary", "e-summary-publisher", "e-publisher-out"],
@@ -806,8 +806,8 @@
         desc: "驱动首页全幅深黑「重点深析」轮播（精选 2–4 篇 P0/P1）。每条包含核心工程判断引用语（45–85 字）与客观未公开信息缺口。",
         json: JSON.stringify(liveFeatured, null, 2),
         previewHtml: `
-          <div style="background:#0a0a0c;color:#fff;padding:18px;border:1px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:10px;">
-            <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;color:#a9a7ff;">
+          <div style="background:#0b1429;color:#fff;padding:18px;border:1px solid rgba(255,255,255,0.12);display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;color:#6ae6e6;">
               <span>${escapeHtml(liveFeatured.items[0]?.num || "01")} · ${escapeHtml(liveFeatured.items[0]?.brand || "")}</span>
               <span>${escapeHtml(liveFeatured.items[0]?.tab || "")}</span>
             </div>
@@ -965,42 +965,41 @@
     const node = FLOWCHART_NODES[activeFcNode] || FLOWCHART_NODES["fc-master"];
     if (!inspector || !node) return;
     inspector.innerHTML = `
-      <span class="corner-pixel corner-pixel--top" aria-hidden="true"></span>
-      <div class="bi-inspector-head">
+      <div class="bi-fc-insp-col">
         <div>
-          <span class="bi-mono-tag bi-mono-tag--dark">${escapeHtml(node.badge)}</span>
-          <h3 class="bi-inspector-title">${escapeHtml(node.title)}</h3>
+          <span class="bi-mono-tag bi-mono-tag--cobalt">${escapeHtml(node.badge)}</span>
+          <h3 class="bi-inspector-title" style="margin-top:8px;">${escapeHtml(node.title)}</h3>
+        </div>
+        <p class="bi-inspector-role">${escapeHtml(node.summary)}</p>
+      </div>
+      <div class="bi-fc-insp-col">
+        <div class="bi-inspector-box">
+          <span>输入与输出</span>
+          <p>${escapeHtml(node.io)}</p>
+        </div>
+        <div class="bi-inspector-box">
+          <span>执行方式与联网边界</span>
+          <p>${escapeHtml(node.scripts)}<br />${escapeHtml(node.network)}</p>
         </div>
       </div>
-      <p class="bi-inspector-role">${escapeHtml(node.summary)}</p>
-      <div class="bi-inspector-box">
-        <span>FILE BUS I/O · 契约</span>
-        <p>${escapeHtml(node.io)}</p>
+      <div class="bi-fc-insp-col">
+        <div class="bi-fc-insp-label">下一步流向 · 点击跳转节点</div>
+        ${
+          node.hops.length
+            ? `<div class="bi-fc-hops">
+                ${node.hops
+                  .map(
+                    (h) => `
+                  <button type="button" class="bi-fc-hop-btn" data-fc-jump="${escapeHtml(h.target)}">
+                    <em>${escapeHtml(h.label)}</em>
+                    <span>${escapeHtml(FLOWCHART_NODES[h.target]?.badge || "")} →</span>
+                  </button>`
+                  )
+                  .join("")}
+              </div>`
+            : `<p class="bi-inspector-role" style="margin:0;font-size:13px;">已到达流程终点，报告与门户页面已同步完成。</p>`
+        }
       </div>
-      <div class="bi-inspector-box">
-        <span>SCRIPTS & ISOLATION · 脚本与联网边界</span>
-        <p>${escapeHtml(node.scripts)}<br />${escapeHtml(node.network)}</p>
-      </div>
-      ${
-        node.hops.length
-          ? `
-        <div>
-          <div style="font-family:var(--font-mono);font-size:10.5px;color:#9e9cff;margin-bottom:8px;">NEXT HOPS · 点击跳转到下游节点</div>
-          <div class="bi-fc-hops">
-            ${node.hops
-              .map(
-                (h) => `
-              <button type="button" class="bi-fc-hop-btn" data-fc-jump="${escapeHtml(h.target)}">
-                <em>${escapeHtml(h.label)}</em>
-                <span>${escapeHtml(FLOWCHART_NODES[h.target]?.badge || "")} →</span>
-              </button>`
-              )
-              .join("")}
-          </div>
-        </div>
-      `
-          : ""
-      }
     `;
 
     inspector.querySelectorAll("[data-fc-jump]").forEach((btn) => {

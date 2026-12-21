@@ -10,24 +10,24 @@ window.__DC_DAILY_METRICS__ = {
       "motif": "ring"
     },
     {
+      "value": "5800台",
+      "label": "问界新M7正式上市1小时大定突破",
+      "sub": "28.98万起 · 比预售价直降2万",
+      "reportMatch": "问界新M7",
+      "motif": "grid"
+    },
+    {
       "value": "1001万",
       "label": "星火 X2.5 / X2.6 端侧开源模型累计下载量",
       "sub": "59.2% 来自社区衍生仓库",
       "reportMatch": "星火",
-      "motif": "grid"
-    },
-    {
-      "value": "42.91%",
-      "label": "车联天下单芯片舱驾一体市场份额居首",
-      "sub": "8775 已量产 · 8797 定点在途",
-      "reportMatch": "车联天下",
       "motif": "bars"
     },
     {
-      "value": "200万+",
-      "label": "华为鸿蒙座舱累计搭载量（26 品牌超 60 款车）",
-      "sub": "HarmonySpace 6 / MoLA 2.5",
-      "reportMatch": "HarmonySpace",
+      "value": "2.00%",
+      "label": "MOSS-Live 1.1 旁人交谈场景误接话率",
+      "sub": "GPT-Live 为 68.00% · 官方横评",
+      "reportMatch": "MOSS-Live",
       "motif": "frame"
     }
   ]

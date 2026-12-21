@@ -21,7 +21,11 @@
   "id": "2026-12-15_技术洞察日报",
   "filename": "2026-12-15_技术洞察日报.md",
   "relPath": "2026-12-15/2026-12-15_技术洞察日报.md",
-  "date": "2026-12-15",
+  "date": "2026-12-16",
+  "publishedDate": "2026-12-16",
+  "reportDate": "2026-12-15",
+  "isUpdated": false,
+  "updatedDate": "",
   "title": "技术洞察日报 · 2026-12-15（数字座舱）",
   "summary": "摘要预览文案（显示在首页归档悬停展开区域及日报入口处）",
   "category": "技术洞察日报",
@@ -36,15 +40,18 @@
 
 ---
 
-## 2. 摘要预览与元数据覆盖：`website/data/reports_manifest.json`
+## 2. 推送日期、摘要预览与元数据覆盖：`website/data/reports_manifest.json`
 
-默认情况下，`build.py` 会这样提取摘要预览（`summary`）：
-1. 若正文含 `> **今日速览**：...` 引用块，优先取该引用块（去掉前缀后最多 160 字）。
-2. 否则取正文第一段长度 ≥ 30 字的普通自然段（最多 150 字）。
+默认情况下，`build.py` 会：
+1. 通过 `publishedDates` 读取每篇报告的实际推送上线日期作为展示与排序依据（`date` / `publishedDate`），未登记时自动回退到 `.md` 文件修改日期，并保留所属目录日期为 `reportDate`；
+2. 若正文含 `> **今日速览**：...` 引用块，优先取该引用块作摘要预览（去掉前缀后最多 160 字），否则取正文第一段长度 ≥ 30 字的普通自然段（最多 150 字）。
 
-如果 AI 希望**显式指定某篇报告的摘要预览或分类**而不改原始 Markdown，只需写入 `website/data/reports_manifest.json`：
+如果 AI 希望**显式指定某篇报告的推送日期、摘要预览或分类**而不改原始 Markdown，只需写入 `website/data/reports_manifest.json`：
 ```json
 {
+  "publishedDates": {
+    "2026-12-15_技术洞察日报.md": "2026-12-16"
+  },
   "overrides": {
     "2026-12-15_技术洞察日报.md": {
       "summary": "这里是自定义的首页摘要预览文案。",
@@ -54,13 +61,13 @@
   }
 }
 ```
-然后重新执行 `python3 website/build.py`。
+然后重新执行 `python3 website/build.py`（使用 `insight-publisher/scripts/publish_website.py build-and-verify --expected-files ...` 时会自动把新报告登记进 `publishedDates`）。
 
 ---
 
 ## 3. 首页四个关键数字：`website/data/daily_metrics.json`
 
-AI 每日跑完日报后覆写此文件，刷新浏览器立即生效：
+**仅在跑完每日报告/周报/月度报告等周期汇总报告时更新**（单主题或无周期汇总报告的普通发布不改动此文件），刷新浏览器立即生效：
 ```json
 {
   "date": "2026-12-15",
@@ -83,7 +90,7 @@ AI 每日跑完日报后覆写此文件，刷新浏览器立即生效：
 
 ## 4. 重点深析轮播：`website/data/featured_deep_dives.json`
 
-覆写此文件即可更新首页黑色「重点深析」轮播卡片：
+**仅在用户通过 `【调研BOT】【深析】<文章标题>` 手动指定时更新**（日常日报与普通发布不自动覆写本文件），建议使用 `insight-publisher/scripts/publish_website.py upsert-featured` 置顶追加或替换：
 ```json
 {
   "updatedAt": "2026-12-15",
@@ -105,7 +112,7 @@ AI 每日跑完日报后覆写此文件，刷新浏览器立即生效：
 
 ## 5. 订阅队列导出格式：`subscription_queue.json`
 
-用户在「快速检索与订阅」中输入知识库未收录的关键词并点击「加入订阅队列（专题研究）」后，保存在浏览器 `localStorage`，点击「导出 JSON」可下载标准队列文件供 Bot 读取：
+用户在「快速检索与订阅」中加入订阅队列后，保存在浏览器 `localStorage`，点击「导出 JSON」可下载标准队列文件供 Bot 读取。两个入口：检索未命中时点击「加入订阅队列（专题研究）」，`type` 为 `专题研究`（Bot 从零采集）；检索命中时点击「+ 订阅 Bot 推送」，`type` 为 `专题跟进`（课题已收录，Bot 跟进推送后续文章）：
 ```json
 {
   "exportedAt": "2026-12-15T07:00:00.000Z",
@@ -114,6 +121,12 @@ AI 每日跑完日报后覆写此文件，刷新浏览器立即生效：
     {
       "topic": "车载卫星通信",
       "type": "专题研究",
+      "status": "queued",
+      "createdAt": "2026-12-15"
+    },
+    {
+      "topic": "S-CORE",
+      "type": "专题跟进",
       "status": "queued",
       "createdAt": "2026-12-15"
     }

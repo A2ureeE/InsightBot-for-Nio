@@ -60,6 +60,15 @@
       .replace(/"/g, "&quot;");
   }
 
+  function renderUpdatedBadge(dateStr = "", compact = false) {
+    const cleanDate = String(dateStr || "").trim();
+    const label = !compact && /^\d{4}-\d{2}-\d{2}$/.test(cleanDate)
+      ? `UPDATED ${cleanDate.slice(5)}`
+      : "UPDATED";
+    const titleText = cleanDate ? `已按最新资料更新 · ${cleanDate}` : "已按最新资料更新";
+    return `<span class="updated-badge${compact ? " updated-badge--compact" : ""}" title="${escapeHtml(titleText)}"><svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.45-3.72" /><path d="M13.5 2.75v2.75h-2.75" /></svg><span class="updated-badge-text">${escapeHtml(label)}</span></span>`;
+  }
+
   /* ========================================================================
      1. EXACT 1:1 POETIC 4-LAYER STACKED WIPE (Black -> #221fc3 -> #4744e6 -> #6c69ff)
      ======================================================================== */
@@ -206,9 +215,9 @@
     grid.innerHTML = items
       .map(
         (m, idx) => `
-      <button type="button" class="metric-card grain-dark" data-metric-idx="${idx}">
+      <button type="button" class="metric-card" data-metric-idx="${idx}">
         <span class="corner-pixel corner-pixel--bottom" aria-hidden="true"></span>
-        <div class="metric-numeral scroll-reveal-text" data-reveal-text data-reveal-mode="dark" data-reveal-split="char">${escapeHtml(m.value || "-")}</div>
+        <div class="metric-numeral scroll-reveal-text" data-reveal-text data-reveal-mode="light" data-reveal-split="char">${escapeHtml(m.value || "-")}</div>
         <div class="metric-visual">${renderMotif(m.motif || defaultMotifs[idx % 4])}</div>
         <div class="metric-footer">
           <div class="metric-label">${escapeHtml(m.label || "")}</div>
@@ -280,9 +289,12 @@
     const scrollBottomGap = Math.max(0, document.documentElement.scrollHeight - (window.scrollY + vh));
     revealGroups.forEach(({ el, mode, words }) => {
       const rect = el.getBoundingClientRect();
-      const start = vh * 0.92;
-      const end = vh * 0.26;
+      const start = vh * 0.98;
+      const end = vh * 0.48;
       let raw = (start - rect.top) / Math.max(140, start - end);
+      if (el.classList.contains("metric-numeral") && rect.top < vh * 0.88) {
+        raw = 1;
+      }
       // Ensure bottom-most elements still finish cleanly when scrolled to page bottom
       if (scrollBottomGap < 80 && rect.top < vh * 0.85) {
         raw = Math.max(raw, 1 - scrollBottomGap / 80);
@@ -295,16 +307,16 @@
         const local = (progress - wordStart) / 0.28;
 
         if (local <= 0) {
-          w.style.opacity = mode === "dark" ? "0.24" : "0.18";
-          w.style.color = mode === "dark" ? "#ffffff" : "#000000";
+          w.style.opacity = mode === "dark" ? "0.24" : "0.36";
+          w.style.color = mode === "dark" ? "#ffffff" : "#050b27";
         } else if (local < 0.62) {
-          // Active rolling cobalt wave
+          // Active rolling NIO cyan wave
           w.style.opacity = "1";
-          w.style.color = mode === "dark" ? "#6c69ff" : "#221fc3";
+          w.style.color = mode === "dark" ? "#00d2d2" : "#00959a";
         } else {
           // Settled crisp ink
           w.style.opacity = "1";
-          w.style.color = mode === "dark" ? "#ffffff" : "#000000";
+          w.style.color = mode === "dark" ? "#ffffff" : "#050b27";
         }
       });
     });
@@ -390,7 +402,7 @@
         (r, idx) => `
       <button type="button" class="archive-row ${idx === 0 ? "is-active" : ""}" data-report-id="${escapeHtml(r.id)}" data-row-idx="${idx}">
         <div class="archive-row-main">
-          <div class="archive-row-title"><span class="archive-row-title-text">${escapeHtml(r.title)}</span></div>
+          <div class="archive-row-title"><span class="archive-row-title-text">${escapeHtml(r.title)}</span>${r.isUpdated ? renderUpdatedBadge(r.updatedDate || r.date, true) : ""}</div>
           <div class="archive-row-cat">${escapeHtml(r.category)}</div>
           <div class="archive-row-date">${escapeHtml(r.date)}</div>
           <div class="archive-row-srcs">${r.sourceCount > 0 ? `[${r.sourceCount} 源]` : "专题"}</div>
@@ -582,7 +594,7 @@
         (item, idx) => `
       <li class="queue-item">
         <div>
-          <span class="queue-item-tag">专题研究</span>
+          <span class="queue-item-tag">${escapeHtml(item.type || "专题研究")}</span>
           <span>${escapeHtml(item.topic)}</span>
           <span class="queue-item-meta">${escapeHtml(item.createdAt)}</span>
         </div>
@@ -595,14 +607,26 @@
     ul.querySelectorAll(".queue-remove").forEach((btn) => {
       btn.addEventListener("click", () => {
         const next = loadQueue();
-        next.splice(Number(btn.dataset.removeIdx), 1);
+        const removed = next.splice(Number(btn.dataset.removeIdx), 1)[0];
         saveQueue(next);
         renderQueue();
+        if (removed && window.DCApi) window.DCApi.removeSubscription(removed.topic);
       });
     });
   }
 
-  function addToQueue(topic) {
+  // 同源后端可用时，以服务端订阅列表为准覆盖本机缓存
+  async function syncQueueFromServer() {
+    const api = window.DCApi;
+    if (!api) return;
+    const res = await api.listSubscriptions();
+    if (res.ok && Array.isArray(res.data)) {
+      saveQueue(res.data);
+      renderQueue();
+    }
+  }
+
+  function addToQueue(topic, type = "专题研究") {
     const cleaned = topic.trim();
     if (!cleaned) return false;
     const queue = loadQueue();
@@ -615,12 +639,20 @@
     ).padStart(2, "0")}`;
     queue.unshift({
       topic: cleaned,
-      type: "专题研究",
+      type,
       status: "queued",
       createdAt,
     });
     saveQueue(queue);
     renderQueue();
+    if (window.DCApi) {
+      window.DCApi.addSubscription(cleaned, type).then((res) => {
+        if (res.ok && Array.isArray(res.data)) {
+          saveQueue(res.data);
+          renderQueue();
+        }
+      });
+    }
     return true;
   }
 
@@ -693,10 +725,16 @@
       outcome.hidden = false;
 
       if (matches.length > 0) {
+        const hitExists = loadQueue().some((it) => it.topic.toLowerCase() === ql);
         outcome.innerHTML = `
           <div class="outcome-header">
             <span>检索「<strong>${escapeHtml(q)}</strong>」命中 <strong>${matches.length}</strong> 篇知识库文章：</span>
-            <button type="button" class="queue-link-btn" id="btn-sync-archive">同步到上方归档</button>
+            <div class="outcome-actions">
+              <button type="button" class="queue-link-btn" id="btn-sync-archive">同步到上方归档</button>
+              <button type="button" class="queue-link-btn" id="btn-subscribe-hit" ${hitExists ? "disabled" : ""}>
+                ${hitExists ? "已在订阅队列" : "+ 订阅 Bot 推送"}
+              </button>
+            </div>
           </div>
           <div class="outcome-list">
             ${matches
@@ -704,7 +742,7 @@
               .map(
                 (r) => `
               <button type="button" class="outcome-item" data-open-report="${escapeHtml(r.id)}">
-                <span class="outcome-item-title">${escapeHtml(r.title)}</span>
+                <span class="outcome-item-title">${escapeHtml(r.title)}${r.isUpdated ? " " + renderUpdatedBadge(r.updatedDate || r.date, true) : ""}</span>
                 <span class="outcome-item-meta">${escapeHtml(r.category)} · ${escapeHtml(r.date)}</span>
               </button>
             `
@@ -724,6 +762,11 @@
           renderFilters();
           renderArchive();
           scrollToSelector("#archive");
+        });
+        outcome.querySelector("#btn-subscribe-hit")?.addEventListener("click", (e) => {
+          const added = addToQueue(q, "专题跟进");
+          e.currentTarget.textContent = added ? "已订阅，等待 Bot 推送 ✓" : "已在订阅队列";
+          e.currentTarget.disabled = true;
         });
       } else {
         const exists = loadQueue().some((it) => it.topic.toLowerCase() === ql);
@@ -776,11 +819,14 @@
     });
 
     document.getElementById("btn-clear-queue")?.addEventListener("click", () => {
+      const current = loadQueue();
       saveQueue([]);
       renderQueue();
+      if (window.DCApi) current.forEach((item) => window.DCApi.removeSubscription(item.topic));
     });
 
     renderQueue();
+    syncQueueFromServer();
   }
 
   /* ========================================================================
@@ -822,14 +868,19 @@
      ======================================================================== */
   function renderInline(raw) {
     const supStore = [];
+    const badgeStore = [];
     let s = raw.replace(/<sup>(.*?)<\/sup>/gi, (_, inner) => {
       const idx = supStore.push(`<sup>${escapeHtml(inner)}</sup>`) - 1;
       return `@@SUP_${idx}@@`;
     });
+    s = s.replace(/\[UPDATED(?:\s+(\d{4}-\d{2}-\d{2}))?\]/g, (_, d) => {
+      const idx = badgeStore.push(renderUpdatedBadge(d || "", false)) - 1;
+      return `@@UPD_${idx}@@`;
+    });
 
     s = escapeHtml(s);
     s = s.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
-    s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => `<img src="${url}" alt="${alt}" loading="lazy" />`);
+    s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, url) => `<img src="${url}" alt="${alt}" loading="lazy" referrerpolicy="no-referrer" />`);
     s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => {
       if (url.endsWith(".md")) {
         const targetFile = url.split("/").pop();
@@ -843,6 +894,7 @@
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
     s = s.replace(/@@SUP_(\d+)@@/g, (_, idx) => supStore[Number(idx)] || "");
+    s = s.replace(/@@UPD_(\d+)@@/g, (_, idx) => badgeStore[Number(idx)] || "");
     return s;
   }
 
@@ -965,8 +1017,17 @@
       }
       const prevOut = out[out.length - 1] || "";
       const followsImage = /^<img\b/.test(prevOut) || /^<p><img\b/.test(prevOut);
-      const isCaption = followsImage && /^(图|表|Figure|Fig\.)\s*\d*\s*[:：]/i.test(trimmed);
-      out.push(`<p${isCaption ? ' class="reader-caption"' : ""}>${renderInline(pBuf.join(" "))}</p>`);
+      const plainCaption = trimmed.replace(/^[*_]+|[*_]+$/g, "").trim();
+      const isCaption =
+        followsImage &&
+        (
+          /^(图|表|Figure|Fig\.?)\s*\d*\s*[:：｜|—–\-·.\s]/i.test(plainCaption) ||
+          (/^\*[^*].*[^*]\*$/.test(trimmed) && trimmed.length <= 220) ||
+          (pBuf.length === 1 && plainCaption.length <= 120 && /（来源[:：][^）]*）$/.test(trimmed))
+        );
+      const isUpdatedPara = !isCaption && /^\[UPDATED(?:\s+\d{4}-\d{2}-\d{2})?\]/.test(trimmed);
+      const pCls = isCaption ? ' class="reader-caption"' : isUpdatedPara ? ' class="reader-updated-p"' : "";
+      out.push(`<p${pCls}>${renderInline(pBuf.join(" "))}</p>`);
     }
 
     return out.join("\n");
@@ -1050,6 +1111,16 @@
 
     document.getElementById("reader-category").textContent = report.category;
     document.getElementById("reader-date").textContent = report.date;
+    const readerUpdatedEl = document.getElementById("reader-updated");
+    if (readerUpdatedEl) {
+      if (report.isUpdated) {
+        readerUpdatedEl.innerHTML = renderUpdatedBadge(report.updatedDate || report.date, false);
+        readerUpdatedEl.hidden = false;
+      } else {
+        readerUpdatedEl.innerHTML = "";
+        readerUpdatedEl.hidden = true;
+      }
+    }
     document.getElementById("reader-readtime").textContent = `约 ${report.readMinutes} 分钟阅读`;
     document.getElementById("reader-sources").textContent =
       report.sourceCount > 0 ? `${report.sourceCount} 篇文献溯源` : "专题综述";
@@ -1061,6 +1132,30 @@
 
     const contentEl = document.getElementById("reader-content");
     contentEl.innerHTML = renderMarkdown(report.content);
+    contentEl.querySelectorAll("img").forEach((img) => {
+      img.addEventListener(
+        "error",
+        () => {
+          const box = document.createElement("div");
+          box.className = "reader-img-fallback";
+          const altText = img.getAttribute("alt") || "外部配图暂不可达";
+          const srcUrl = img.getAttribute("src") || "";
+          const label = document.createElement("span");
+          label.textContent = `图源受限或暂不可达：${altText}`;
+          box.appendChild(label);
+          if (srcUrl) {
+            const link = document.createElement("a");
+            link.href = srcUrl;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "查看原图 ↗";
+            box.appendChild(link);
+          }
+          img.replaceWith(box);
+        },
+        { once: true }
+      );
+    });
     contentEl.querySelectorAll("[data-internal-report]").forEach((a) => {
       a.addEventListener("click", (e) => {
         e.preventDefault();
@@ -1095,6 +1190,8 @@
 
     document.title = `${report.title} — DC INSIGHT`;
     renderReaderFeedback(report.id);
+    syncReaderFeedback(report.id);
+    if (window.DCApi) window.DCApi.trackView(report.id);
     window.scrollTo({ top: 0, behavior: "instant" });
     updateReaderProgress();
 
@@ -1175,6 +1272,14 @@
     }
   }
 
+  function saveFeedbackStore(store) {
+    try {
+      localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(store));
+    } catch (_) {
+      // Ignore storage quota / privacy mode errors
+    }
+  }
+
   function renderReaderFeedback(id) {
     const root = document.getElementById("reader-feedback");
     if (!root) return;
@@ -1189,10 +1294,31 @@
     });
   }
 
+  // 用服务端聚合值覆盖本机缓存（跨用户计数）
+  function applyServerFeedback(id, data) {
+    if (!data || currentReportId !== id) return;
+    const store = loadFeedbackStore();
+    store[id] = {
+      vote: data.myVote || null,
+      up: Number(data.up) || 0,
+      down: Number(data.down) || 0,
+    };
+    saveFeedbackStore(store);
+    renderReaderFeedback(id);
+  }
+
+  async function syncReaderFeedback(id) {
+    const api = window.DCApi;
+    if (!api) return;
+    const res = await api.getFeedback(id);
+    if (res.ok) applyServerFeedback(id, res.data);
+  }
+
   function voteReaderFeedback(type) {
     if (!currentReportId) return;
+    const id = currentReportId;
     const store = loadFeedbackStore();
-    const rec = store[currentReportId] || { vote: null, up: 0, down: 0 };
+    const rec = store[id] || { vote: null, up: 0, down: 0 };
     if (rec.vote === type) {
       rec[type] = Math.max(0, (rec[type] || 0) - 1);
       rec.vote = null;
@@ -1201,13 +1327,17 @@
       rec[type] = (rec[type] || 0) + 1;
       rec.vote = type;
     }
-    store[currentReportId] = rec;
-    try {
-      localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(store));
-    } catch (_) {
-      // Ignore storage quota / privacy mode errors
+    store[id] = rec;
+    saveFeedbackStore(store);
+    renderReaderFeedback(id);
+
+    // 本地乐观更新后同步服务端，成功则用服务端返回值校正
+    const api = window.DCApi;
+    if (api) {
+      api.vote(id, rec.vote).then((res) => {
+        if (res.ok) applyServerFeedback(id, res.data);
+      });
     }
-    renderReaderFeedback(currentReportId);
   }
 
   function initReaderFeedback() {

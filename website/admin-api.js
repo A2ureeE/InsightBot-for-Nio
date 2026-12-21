@@ -1,0 +1,286 @@
+/* ==========================================================================
+   DC INSIGHT — Admin Console API 层（window.AdminAPI）
+   数据优先级：remote（FastAPI /api/admin/*）→ local 草稿 → data/*.json
+   4xx 视为业务错误直接返回；网络异常 / 5xx / 未配置 token 自动降级本地草稿
+   ========================================================================== */
+
+(function () {
+  "use strict";
+
+  const OVERRIDES_KEY = "dc_admin_overrides_v1";
+  const TOKEN_KEY = "dc_admin_token";
+  const QUEUE_KEY = "dc_subscription_queue_v1";
+  const FEEDBACK_KEY = "dc_report_feedback_v1";
+  const isFileProtocol = window.location.protocol === "file:";
+
+  const config = {
+    baseUrl: "",
+    get token() {
+      try {
+        return sessionStorage.getItem(TOKEN_KEY) || "";
+      } catch (_) {
+        return "";
+      }
+    },
+    set token(value) {
+      try {
+        if (value) sessionStorage.setItem(TOKEN_KEY, value);
+        else sessionStorage.removeItem(TOKEN_KEY);
+      } catch (_) {}
+    },
+  };
+
+  function ok(mode, data, message) {
+    return { ok: true, mode, data, message: message || "", error: null };
+  }
+
+  function fail(mode, error, message, data) {
+    return { ok: false, mode, data: data === undefined ? null : data, message: message || "", error: error || null };
+  }
+
+  function loadOverrides() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(OVERRIDES_KEY) || "{}");
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function saveOverrides(overrides) {
+    overrides.updatedAt = new Date().toISOString();
+    try {
+      localStorage.setItem(OVERRIDES_KEY, JSON.stringify(overrides));
+    } catch (_) {}
+  }
+
+  async function remote(path, options) {
+    if (isFileProtocol || !config.token) return null;
+    try {
+      const res = await fetch(
+        config.baseUrl + path,
+        Object.assign(
+          {
+            credentials: "same-origin",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Admin-Token": config.token,
+            },
+          },
+          options || {}
+        )
+      );
+      let payload = null;
+      try {
+        payload = await res.json();
+      } catch (_) {
+        payload = null;
+      }
+      if (res.status >= 400 && res.status < 500) {
+        return fail(
+          "remote",
+          (payload && payload.error) || `http_${res.status}`,
+          (payload && payload.message) || "请求被后端拒绝",
+          payload ? payload.data : null
+        );
+      }
+      if (!res.ok || !payload || payload.ok === false) return null;
+      return ok("remote", payload.data, payload.message);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function readDataJSON(path) {
+    if (isFileProtocol) return null;
+    try {
+      const res = await fetch(path, { cache: "no-store" });
+      return res.ok ? await res.json() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function loadReportsSource() {
+    const json = await readDataJSON("data/reports.json");
+    if (json && Array.isArray(json.reports)) return json;
+    if (window.__DC_REPORTS__ && Array.isArray(window.__DC_REPORTS__.reports)) {
+      return window.__DC_REPORTS__;
+    }
+    return { reports: [] };
+  }
+
+  function localStats(reportsData) {
+    let feedback = {};
+    try {
+      feedback = JSON.parse(localStorage.getItem(FEEDBACK_KEY) || "{}") || {};
+    } catch (_) {
+      feedback = {};
+    }
+    let queue = [];
+    try {
+      queue = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]") || [];
+    } catch (_) {
+      queue = [];
+    }
+    const reports = (reportsData.reports || []).map((r) => {
+      const rec = feedback[r.id] || {};
+      return {
+        id: r.id,
+        title: r.title,
+        category: r.category,
+        date: r.date,
+        up: Number(rec.up) || 0,
+        down: Number(rec.down) || 0,
+        views: null,
+      };
+    });
+    const totals = reports.reduce(
+      (acc, r) => {
+        acc.up += r.up;
+        acc.down += r.down;
+        return acc;
+      },
+      { up: 0, down: 0, views: null, reports: reports.length, queue: Array.isArray(queue) ? queue.length : 0 }
+    );
+    return { totals, reports };
+  }
+
+  async function getStats() {
+    const res = await remote("/api/admin/stats");
+    if (res) return res;
+    return ok("local", localStats(await loadReportsSource()), "后端未接入，展示本机缓存");
+  }
+
+  async function getReports() {
+    const res = await remote("/api/admin/reports");
+    if (res && res.ok && Array.isArray(res.data)) return ok("remote", res.data);
+    const data = await loadReportsSource();
+    return ok("local", data.reports || [], "后端未接入，读取 data/reports.json");
+  }
+
+  async function getDailyMetrics() {
+    const res = await remote("/api/admin/daily-metrics");
+    if (res) return res;
+    const draft = loadOverrides().dailyMetrics;
+    if (draft) return ok("local", draft, "本地草稿");
+    const json = (await readDataJSON("data/daily_metrics.json")) || window.__DC_DAILY_METRICS__ || null;
+    return json ? ok("local", json, "data/daily_metrics.json") : fail("local", "not_found", "未找到 daily_metrics");
+  }
+
+  async function saveDailyMetrics(payload) {
+    const res = await remote("/api/admin/daily-metrics", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+    if (res) return res;
+    const overrides = loadOverrides();
+    overrides.dailyMetrics = payload;
+    saveOverrides(overrides);
+    return ok("local", payload, "后端未接入，已存本地草稿");
+  }
+
+  async function resetDailyMetrics() {
+    const overrides = loadOverrides();
+    delete overrides.dailyMetrics;
+    saveOverrides(overrides);
+    return getDailyMetrics();
+  }
+
+  async function getFeatured() {
+    const res = await remote("/api/admin/featured");
+    if (res) return res;
+    const draft = loadOverrides().featured;
+    if (draft) return ok("local", draft, "本地草稿");
+    const json = (await readDataJSON("data/featured_deep_dives.json")) || window.__DC_FEATURED__ || null;
+    return json ? ok("local", json, "data/featured_deep_dives.json") : fail("local", "not_found", "未找到 featured_deep_dives");
+  }
+
+  async function pushFeatured(items, mode) {
+    const payload = { mode: mode || "replace", items };
+    const res = await remote("/api/admin/featured", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+    if (res) return res;
+    const overrides = loadOverrides();
+    overrides.featured = { updatedAt: new Date().toISOString().slice(0, 10), items };
+    saveOverrides(overrides);
+    return ok("local", overrides.featured, "后端未接入，已存本地草稿");
+  }
+
+  async function publishReport(report) {
+    const res = await remote("/api/admin/reports", {
+      method: "POST",
+      body: JSON.stringify(report),
+    });
+    if (res) return res;
+    const overrides = loadOverrides();
+    const list = Array.isArray(overrides.publishedReports) ? overrides.publishedReports : [];
+    list.unshift(Object.assign({ pushedAt: new Date().toISOString() }, report));
+    overrides.publishedReports = list;
+    saveOverrides(overrides);
+    return ok("local", report, "后端未接入，已存本地草稿（导出 JSON 后放入 reports/ 并跑 build.py）");
+  }
+
+  async function getSubscriptionQueue() {
+    const res = await remote("/api/admin/subscriptions?limit=500");
+    if (res && res.ok && res.data && Array.isArray(res.data.items)) {
+      return ok(
+        "remote",
+        {
+          exportedAt: new Date().toISOString(),
+          type: "subscription_queue",
+          items: res.data.items,
+          ids: res.data.items.map((item) => item.id),
+        },
+        ""
+      );
+    }
+    let queue = [];
+    try {
+      queue = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]") || [];
+    } catch (_) {
+      queue = [];
+    }
+    return ok("local", { exportedAt: new Date().toISOString(), type: "subscription_queue", items: queue }, "本机队列");
+  }
+
+  async function clearSubscriptionQueue(queueData) {
+    const ids = (queueData && queueData.ids) || [];
+    if (ids.length && config.token && !isFileProtocol) {
+      await Promise.all(
+        ids.map((id) => remote(`/api/admin/subscriptions/${id}`, { method: "DELETE" }))
+      );
+    }
+    try {
+      localStorage.setItem(QUEUE_KEY, "[]");
+    } catch (_) {}
+    return ok(config.token && ids.length ? "remote" : "local", { items: [] }, "队列已清空");
+  }
+
+  function exportJSON(filename, obj) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  window.AdminAPI = {
+    config,
+    getStats,
+    getReports,
+    getDailyMetrics,
+    saveDailyMetrics,
+    resetDailyMetrics,
+    getFeatured,
+    pushFeatured,
+    publishReport,
+    getSubscriptionQueue,
+    clearSubscriptionQueue,
+    exportJSON,
+  };
+})();

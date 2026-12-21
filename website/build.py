@@ -5,12 +5,13 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REPORTS_DIR = ROOT / "reports"
 OUT_DIR = Path(__file__).resolve().parent / "data"
+UPDATED_TAG_RE = re.compile(r"\[UPDATED(?:\s+(\d{4}-\d{2}-\d{2}))?\]")
 
 
 def classify_report(rel_path: str, title: str) -> tuple[str, str]:
@@ -32,6 +33,7 @@ def classify_report(rel_path: str, title: str) -> tuple[str, str]:
 
 
 def strip_md_inline(text: str) -> str:
+    text = UPDATED_TAG_RE.sub("", text)
     text = re.sub(r"<sup>.*?</sup>", "", text)
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
     text = re.sub(r"[*_`#>]+", "", text)
@@ -82,20 +84,27 @@ def make_id(rel_path: str) -> str:
     return slug.lower()
 
 
-def load_manifest_overrides() -> dict:
+def load_manifest() -> tuple[dict, dict]:
     manifest_path = OUT_DIR / "reports_manifest.json"
     if not manifest_path.exists():
-        return {}
+        return {}, {}
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        return data.get("overrides", {}) if isinstance(data, dict) else {}
+        if not isinstance(data, dict):
+            return {}, {}
+        overrides = data.get("overrides", {})
+        published_dates = data.get("publishedDates", {})
+        return (
+            overrides if isinstance(overrides, dict) else {},
+            published_dates if isinstance(published_dates, dict) else {},
+        )
     except Exception:
-        return {}
+        return {}, {}
 
 
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    overrides = load_manifest_overrides()
+    overrides, published_dates = load_manifest()
     items = []
 
     md_files = sorted(REPORTS_DIR.rglob("*.md"), key=lambda p: str(p), reverse=True)
@@ -103,6 +112,7 @@ def main() -> None:
         rel = path.relative_to(REPORTS_DIR).as_posix()
         date_match = re.match(r"(\d{4}-\d{2}-\d{2})", path.parent.name)
         report_date = date_match.group(1) if date_match else date.today().isoformat()
+        mtime_date = datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d")
         content = path.read_text(encoding="utf-8")
         title, summary = extract_title_and_summary(content, path.stem)
         category, track = classify_report(rel, title)
@@ -110,12 +120,40 @@ def main() -> None:
         # Apply explicit manifest overrides if provided (keyed by filename or id)
         rid = make_id(rel)
         ov = overrides.get(path.name) or overrides.get(rid) or {}
+        upd_matches = list(UPDATED_TAG_RE.finditer(content))
+        upd_tag_dates = [m.group(1) for m in upd_matches if m.group(1)]
         if isinstance(ov, dict):
             title = ov.get("title", title)
             summary = ov.get("summary", summary)
             category = ov.get("category", category)
             track = ov.get("track", track)
-            report_date = ov.get("date", report_date)
+            report_date = ov.get("reportDate", report_date)
+            published_date = (
+                ov.get("publishedDate")
+                or ov.get("date")
+                or published_dates.get(path.name)
+                or published_dates.get(rid)
+                or mtime_date
+            )
+            is_updated = bool(upd_matches) or bool(ov.get("updated"))
+            ov_upd_date = str(ov.get("updatedDate", "")).strip()
+        else:
+            published_date = (
+                published_dates.get(path.name)
+                or published_dates.get(rid)
+                or mtime_date
+            )
+            is_updated = bool(upd_matches)
+            ov_upd_date = ""
+
+        if ov_upd_date:
+            updated_date = ov_upd_date
+        elif upd_tag_dates:
+            updated_date = max(upd_tag_dates)
+        elif is_updated:
+            updated_date = published_date
+        else:
+            updated_date = ""
 
         # Estimate reading time (Chinese ~380 chars/min)
         char_count = len(re.sub(r"\s+", "", content))
@@ -129,7 +167,11 @@ def main() -> None:
                 "id": rid,
                 "filename": path.name,
                 "relPath": rel,
-                "date": report_date,
+                "date": published_date,
+                "publishedDate": published_date,
+                "reportDate": report_date,
+                "isUpdated": is_updated,
+                "updatedDate": updated_date,
                 "title": title,
                 "summary": summary,
                 "category": category,
@@ -141,14 +183,17 @@ def main() -> None:
             }
         )
 
-    # Sort: newest date first, daily digests first within the same date
-    def sort_key(item: dict) -> tuple:
-        is_daily = 0 if item["track"] == "daily" else 1
-        return (item["date"], -is_daily, item["filename"])
-
-    items.sort(key=sort_key, reverse=True)
-    # Re-sort cleanly so daily digest sits at top of each date
-    items.sort(key=lambda x: (x["date"], 1 if x["track"] == "daily" else 0, x["sourceCount"]), reverse=True)
+    # Sort: newest push date first, daily digests at top of each push date
+    items.sort(
+        key=lambda x: (
+            x["date"],
+            1 if x["track"] == "daily" else 0,
+            x["reportDate"],
+            x["sourceCount"],
+            x["filename"],
+        ),
+        reverse=True,
+    )
 
     dates = sorted({i["date"] for i in items}, reverse=True)
     generated_at = dates[0] if dates else date.today().isoformat()

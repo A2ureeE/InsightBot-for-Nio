@@ -1,0 +1,357 @@
+/* ==========================================================================
+   DC INSIGHT — Admin Console 增量样式（token 全部取自 styles.css）
+   ========================================================================== */
+
+.adm-body {
+  margin: 0;
+  background: var(--sand-1);
+  color: var(--black);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.adm-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gutter);
+  padding: 18px var(--gutter);
+  background: var(--sand-1);
+  border-bottom: 1px solid var(--rule);
+}
+
+.adm-header-left,
+.adm-header-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.adm-main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding-bottom: 120px;
+}
+
+.adm-section {
+  padding: 56px 0 24px;
+}
+
+.adm-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--gutter);
+}
+
+/* ---------- 表单 ---------- */
+
+.adm-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sand-12);
+}
+
+.adm-field {
+  margin-bottom: 14px;
+}
+
+.adm-input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--black);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.adm-input:focus {
+  outline: none;
+  border-color: var(--cobalt);
+}
+
+.adm-input--token {
+  width: 220px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.adm-textarea {
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.adm-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gutter);
+}
+
+.adm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.adm-empty {
+  padding: 18px 0;
+  color: var(--sand-12);
+  font-size: 13px;
+}
+
+/* ---------- 徽标与状态 ---------- */
+
+.adm-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--rule);
+}
+
+.adm-badge--ok {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+  color: var(--white);
+}
+
+.adm-badge--warn {
+  background: transparent;
+  border-color: var(--amber);
+  color: var(--amber);
+}
+
+.adm-badge--reserved {
+  background: var(--chip-bg);
+  border-color: transparent;
+  color: var(--sand-12);
+}
+
+.adm-status {
+  padding-left: 10px;
+  border-left: 1px solid var(--cobalt);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--sand-12);
+}
+
+.adm-status--error {
+  border-left-color: var(--amber);
+  color: var(--amber);
+}
+
+/* ---------- 数据总览 ---------- */
+
+.adm-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gutter);
+  margin: 28px 0;
+}
+
+.adm-stat {
+  padding: 20px;
+  border: 1px solid var(--rule);
+  background: var(--sand-2);
+}
+
+.adm-stat-value {
+  display: block;
+  margin-top: 8px;
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 500;
+}
+
+.adm-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+}
+
+.adm-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.adm-table th {
+  padding: 10px 12px;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sand-12);
+  border-bottom: 1px solid var(--rule);
+}
+
+.adm-table td {
+  padding: 10px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--rule-light);
+}
+
+.adm-table tbody tr:hover {
+  background: var(--sand-2);
+}
+
+/* ---------- 四个数据 Box ---------- */
+
+.adm-metrics-editors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gutter);
+  margin-top: 24px;
+}
+
+.adm-metric-editor {
+  padding: 18px;
+  border: 1px solid var(--rule);
+}
+
+.adm-metric-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.adm-metrics-preview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--gutter);
+  margin-top: 28px;
+}
+
+.adm-preview-card {
+  cursor: default;
+  pointer-events: none;
+}
+
+/* ---------- 精华选择 ---------- */
+
+.adm-picker {
+  max-height: 420px;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+}
+
+.adm-picker-item {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 6px 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--rule-light);
+  cursor: pointer;
+}
+
+.adm-picker-item:hover {
+  background: var(--sand-2);
+}
+
+.adm-picker-title {
+  font-size: 13px;
+}
+
+.adm-picker-meta {
+  grid-column: 2;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--sand-12);
+}
+
+.adm-featured-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.adm-featured-item {
+  padding: 16px;
+  border: 1px solid var(--rule);
+  background: var(--sand-2);
+}
+
+.adm-featured-item-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.adm-icon-btn {
+  padding: 2px 8px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.adm-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ---------- 订阅队列（浅底变体） ---------- */
+
+.adm-queue-list {
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.adm-queue-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule-light);
+}
+
+.adm-queue-tag {
+  padding: 1px 6px;
+  background: var(--chip-bg);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--sand-12);
+}
+
+.adm-queue-topic {
+  font-size: 14px;
+}
+
+.adm-queue-meta {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--sand-12);
+}
+
+@media (max-width: 900px) {
+  .adm-grid-2,
+  .adm-metrics-editors,
+  .adm-stat-grid,
+  .adm-metrics-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
