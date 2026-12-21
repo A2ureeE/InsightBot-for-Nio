@@ -963,7 +963,10 @@
         pBuf.push(lines[i].trim());
         i++;
       }
-      out.push(`<p>${renderInline(pBuf.join(" "))}</p>`);
+      const prevOut = out[out.length - 1] || "";
+      const followsImage = /^<img\b/.test(prevOut) || /^<p><img\b/.test(prevOut);
+      const isCaption = followsImage && /^(图|表|Figure|Fig\.)\s*\d*\s*[:：]/i.test(trimmed);
+      out.push(`<p${isCaption ? ' class="reader-caption"' : ""}>${renderInline(pBuf.join(" "))}</p>`);
     }
 
     return out.join("\n");
@@ -1184,11 +1187,6 @@
       const countEl = btn.querySelector("[data-feedback-count]");
       if (countEl) countEl.textContent = String(rec[type] || 0);
     });
-    const note = document.getElementById("reader-feedback-note");
-    if (note) {
-      note.hidden = !rec.vote;
-      note.textContent = rec.vote ? `已记录：${rec.vote === "up" ? "赞" : "踩"} · 再次点击可撤销` : "";
-    }
   }
 
   function voteReaderFeedback(type) {

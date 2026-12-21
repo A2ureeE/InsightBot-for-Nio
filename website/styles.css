@@ -2177,7 +2177,9 @@ body.is-reader .site-header {
   object-fit: contain;
 }
 
-.reader-prose p:has(> img) + p:has(> em:only-child) {
+.reader-prose img + p:has(> em:only-child),
+.reader-prose p:has(> img) + p:has(> em:only-child),
+.reader-prose .reader-caption {
   text-indent: 0;
   text-align: center;
   font-size: 13px;
@@ -2338,13 +2340,6 @@ body.is-reader .site-header {
   font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.32;
-}
-
-.reader-feedback-note {
-  margin: 10px 0 0;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: var(--r-soft);
 }
 
 .reader-feedback-actions {
