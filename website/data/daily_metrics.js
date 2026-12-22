@@ -1,33 +1,33 @@
 window.__DC_DAILY_METRICS__ = {
-  "date": "2026-12-17",
-  "sourceReport": "reports/2026-12-17/2026-12-17_技术洞察日报.md",
+  "date": "2026-12-21",
+  "sourceReport": "reports/2026-12-21_技术洞察日报.md",
   "items": [
     {
-      "value": "48.9%",
-      "label": "将智能座舱列为购车决定性/重要参考的消费者占比",
-      "sub": "国家信息中心调研 · 需求侧高权重",
-      "reportMatch": "豆包座舱拆解",
+      "value": "1700万套",
+      "label": "地平线车规芯片累计出货（覆盖40+品牌）",
+      "sub": "星空6P量产上车 · 风云T9L首发",
+      "reportMatch": "2026-12-21_技术洞察日报",
       "motif": "ring"
     },
     {
-      "value": "2100+TOPS",
-      "label": "广州车展璇玑A3三颗芯片并联总算力",
-      "sub": "中国首款4nm车规级智驾SoC",
-      "reportMatch": "广州车展",
+      "value": "254 TOPS",
+      "label": "奔驰新S级首搭Momenta R7世界模型算力",
+      "sub": "交付即搭载 · 首个车位到车位豪华燃油旗舰",
+      "reportMatch": "2026-12-21_技术洞察日报",
       "motif": "grid"
     },
     {
-      "value": "400万亿",
-      "label": "豆包大模型日均 token 调用量",
-      "sub": "同比增长 6 倍 · FORCE 大会披露",
-      "reportMatch": "FORCE",
+      "value": "1200km",
+      "label": "HSD下一代基座模型城区接管里程目标",
+      "sub": "由60km计划提升 · 端侧时延100ms",
+      "reportMatch": "2026-12-21_技术洞察日报",
       "motif": "bars"
     },
     {
-      "value": "0.82秒",
-      "label": "OV2.5 4B 全帧率流式视频单窗口判断时延",
-      "sub": "RK3588 约20TOPS 边缘盒子实测",
-      "reportMatch": "格灵深瞳",
+      "value": "70%",
+      "label": "搭载组合驾驶辅助的乘用车新车渗透率",
+      "sub": "工信部口径 · GB 47955实施倒计时",
+      "reportMatch": "2026-12-21_技术洞察日报",
       "motif": "frame"
     }
   ]

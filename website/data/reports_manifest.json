@@ -50,7 +50,19 @@
     "2026-12-11_Kakao_Kanana_report.md": "2026-12-17",
     "2026-12-16_火山引擎_豆包座舱助手_report.md": "2026-12-17",
     "2026-12-16_豆包座舱助手双擎版_端云双擎架构_report.md": "2026-12-17",
-    "2026-12-17_座舱驾驶员情感感知_report.md": "2026-12-17"
+    "2026-12-17_座舱驾驶员情感感知_report.md": "2026-12-17",
+    "2026-12-21_技术洞察日报.md": "2026-12-21",
+    "2026-12-18_地平线_星空6P_KKClaw_report.md": "2026-12-21",
+    "2026-12-18_OpenAI_GPT-Live-1_2_report.md": "2026-12-21",
+    "2026-12-18_地平线_征程7P_BPU黎曼_report.md": "2026-12-21",
+    "2026-12-18_Meta_Muse-Realtime-Voice_report.md": "2026-12-21",
+    "2026-12-18_Google_Gemini-Helium_report.md": "2026-12-21",
+    "2026-12-18_Anthropic_Claude语音更新_report.md": "2026-12-21",
+    "2026-12-18_DeepSeek_语音助手_report.md": "2026-12-21",
+    "2026-12-18_奔驰_新一代S级_report.md": "2026-12-21",
+    "2026-12-18_AIVA_ME7_豆包双擎_report.md": "2026-12-21",
+    "2026-12-18_GB47955_组合驾驶辅助国标_report.md": "2026-12-21",
+    "2026-12-16_豆包座舱助手双擎版_v3重跑_report.md": "2026-12-22"
   },
   "overrides": {
     "2026-12-14_华为云_座舱云车机_report.md": {
@@ -224,6 +236,40 @@
     },
     "2026-12-11_OpenAI_GPT-6.3_Astra_report.md": {
       "priority": "P0"
+    },
+    "2026-12-18_AIVA_ME7_豆包双擎_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
+    },
+    "2026-12-18_Anthropic_Claude语音更新_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
+    },
+    "2026-12-18_DeepSeek_语音助手_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
+    },
+    "2026-12-18_Google_Gemini-Helium_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
+    },
+    "2026-12-18_Meta_Muse-Realtime-Voice_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
+    },
+    "2026-12-18_GB47955_组合驾驶辅助国标_report.md": {
+      "track": "oem",
+      "category": "整车与OTA"
+    },
+    "2026-12-18_地平线_星空6P_KKClaw_report.md": {
+      "track": "soc",
+      "category": "芯片与舱驾"
+    },
+    "2026-12-16_豆包座舱助手双擎版_v3重跑_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型",
+      "priority": "P0",
+      "summary": "豆包大模型首次部署车载端侧，语音与多模态双模型常驻感知、快思考1秒响应，云端承接慢思考动态路由。报告拆解双擎路由机制、端侧常驻交互、AIVA ME7原子能力调度与舱驾协同、座舱SoC与域隔离四条主线，并给出NIO座舱选型与POC启示。"
     }
   }
 }
