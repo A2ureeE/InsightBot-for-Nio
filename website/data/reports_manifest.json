@@ -79,8 +79,7 @@
     "2026-12-22_通用_OnStar-Gemini_report.md": "2026-12-23",
     "2026-12-23_昆仑万维_Mureka-V9.6_report.md": "2026-12-23",
     "2026-12-24_技术洞察日报.md": "2026-12-24",
-    "2026-12-23_GB4094_操纵件标志强标_report.md": "2026-12-24",
-    "2026-12-21_Anthropic_Claude-5.6_增量披露_report.md": "2026-12-24"
+    "2026-12-23_GB4094_操纵件标志强标_report.md": "2026-12-24"
   },
   "overrides": {
     "2026-12-14_华为云_座舱云车机_report.md": {
@@ -307,7 +306,8 @@
       "track": "ai",
       "category": "端侧与大模型",
       "updated": true,
-      "updatedDate": "2026-12-24"
+      "updatedDate": "2026-12-24",
+      "summary": "12 月 21 日，Anthropic 发布 Claude Opus 5.6 与 Sonnet 5.6，API 定价与前代完全持平（Opus $4/$20、Sonnet $2/$10 每百万 token），Opus 5.6 在 FrontierCode 2.0 Main 基准拿到 57.6%。两款模型 thinking…"
     },
     "2026-12-21_慧荣_车载UFS主控_report.md": {
       "track": "soc",
