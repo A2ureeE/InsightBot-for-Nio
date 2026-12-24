@@ -10,20 +10,34 @@ import tempfile
 from pathlib import Path
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
-REPO_ROOT = SERVER_DIR.parent
+WEB_ROOT = SERVER_DIR.parent
+PARENT_ROOT = WEB_ROOT.parent
+BOT_ROOT = PARENT_ROOT / "DC_Bot"
+REPORTS_SRC = PARENT_ROOT / "DC_Bot_report"
 sys.path.insert(0, str(SERVER_DIR))
 
 _TMP_ROOT = Path(tempfile.mkdtemp(prefix="dc-insight-test-"))
-shutil.copytree(REPO_ROOT / "website", _TMP_ROOT / "website")
-shutil.copytree(REPO_ROOT / "reports", _TMP_ROOT / "reports")
-_SCRIPTS_DIR = _TMP_ROOT / "insight-publisher" / "scripts"
+_TMP_WEB = _TMP_ROOT / "DC_Web"
+_TMP_BOT = _TMP_ROOT / "DC_Bot"
+_TMP_REPORTS = _TMP_ROOT / "DC_Bot_report"
+shutil.copytree(WEB_ROOT / "website", _TMP_WEB / "website")
+shutil.copytree(REPORTS_SRC, _TMP_REPORTS)
+_SCRIPTS_DIR = _TMP_BOT / "insight-publisher" / "scripts"
 _SCRIPTS_DIR.mkdir(parents=True)
 shutil.copy2(
-    REPO_ROOT / "insight-publisher" / "scripts" / "publish_website.py",
+    BOT_ROOT / "insight-publisher" / "scripts" / "publish_website.py",
     _SCRIPTS_DIR / "publish_website.py",
 )
+_WRITER_SCRIPTS_DIR = _TMP_BOT / "insight-writer" / "scripts"
+_WRITER_SCRIPTS_DIR.mkdir(parents=True)
+shutil.copy2(
+    BOT_ROOT / "insight-writer" / "scripts" / "render_diagram.py",
+    _WRITER_SCRIPTS_DIR / "render_diagram.py",
+)
 
-os.environ["DC_ROOT"] = str(_TMP_ROOT)
+os.environ["DC_WEB_DIR"] = str(_TMP_WEB)
+os.environ["DC_BOT_DIR"] = str(_TMP_BOT)
+os.environ["DC_REPORTS_DIR"] = str(_TMP_REPORTS)
 os.environ["DC_ADMIN_TOKEN"] = "test-token"
 os.environ["DC_ALLOWED_HOSTS"] = "testserver,localhost,127.0.0.1"
 os.environ["DC_DB_PATH"] = str(_TMP_ROOT / "server-data" / "test.db")
@@ -35,8 +49,9 @@ from app.main import app  # noqa: E402
 
 ADMIN = {"X-Admin-Token": "test-token"}
 ORIGIN = {"Origin": "http://testserver"}
-WEBSITE_DIR = _TMP_ROOT / "website"
+WEBSITE_DIR = _TMP_WEB / "website"
 DATA_DIR = WEBSITE_DIR / "data"
+REPORTS_DIR = _TMP_REPORTS
 
 
 @pytest.fixture(scope="module")
@@ -148,6 +163,84 @@ def test_subscriptions_crud_and_export(client):
     assert removed.status_code == 404
 
 
+def test_system_feedback_crud_and_export(client):
+    assert (
+        client.post(
+            "/api/system-feedback",
+            json={"content": "跨站写入", "category": "功能建议"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
+            "/api/system-feedback",
+            json={"content": "   ", "category": "功能建议"},
+            headers=ORIGIN,
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/system-feedback",
+            json={"content": "x" * 501, "category": "功能建议"},
+            headers=ORIGIN,
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/system-feedback",
+            json={"content": "非法分类", "category": "其他"},
+            headers=ORIGIN,
+        ).status_code
+        == 400
+    )
+
+    added = client.post(
+        "/api/system-feedback",
+        json={"content": "希望支持按车型对比芯片方案", "category": "功能建议", "contact": "tester"},
+        headers=ORIGIN,
+    )
+    assert added.status_code == 200
+    items = added.json()["data"]
+    assert len(items) == 1
+    created_id = items[0]["id"]
+    assert items[0]["category"] == "功能建议"
+    assert items[0]["contact"] == "tester"
+    assert items[0]["content"] == "希望支持按车型对比芯片方案"
+
+    # 跨客户端隔离：其他客户端看不到也不能删除
+    other = TestClient(app)
+    assert other.get("/api/system-feedback").json()["data"] == []
+    assert other.delete(f"/api/system-feedback/{created_id}", headers=ORIGIN).status_code == 404
+    other_added = other.post(
+        "/api/system-feedback",
+        json={"content": "另一位读者的反馈", "category": "问题反馈"},
+        headers=ORIGIN,
+    )
+    assert other_added.status_code == 200
+    other_id = other_added.json()["data"][0]["id"]
+    other.close()
+
+    # 管理员列表、导出与删除
+    admin_list = client.get("/api/admin/system-feedback", headers=ADMIN).json()["data"]
+    assert admin_list["total"] >= 2
+    assert any(item["id"] == created_id and "clientId" in item for item in admin_list["items"])
+
+    export = client.get("/api/admin/system-feedback/export", headers=ADMIN).json()["data"]
+    assert export["type"] == "system_feedback"
+    assert {"id", "category", "content", "contact", "status", "createdAt"} <= set(export["items"][0].keys())
+
+    assert client.delete(f"/api/admin/system-feedback/{other_id}", headers=ADMIN).status_code == 200
+    assert client.delete(f"/api/admin/system-feedback/{other_id}", headers=ADMIN).status_code == 404
+
+    # 读者删除自己的反馈
+    removed = client.delete(f"/api/system-feedback/{created_id}", headers=ORIGIN)
+    assert removed.status_code == 200
+    assert removed.json()["data"] == []
+    assert client.delete(f"/api/system-feedback/{created_id}", headers=ORIGIN).status_code == 404
+
+
 def test_admin_requires_token(client):
     assert client.get("/api/admin/stats").status_code == 401
     assert client.get("/api/admin/stats", headers={"X-Admin-Token": "wrong"}).status_code == 401
@@ -182,11 +275,15 @@ def test_admin_daily_metrics_validation(client):
 def test_admin_daily_metrics_save(client):
     payload = json.loads((DATA_DIR / "daily_metrics.json").read_text(encoding="utf-8"))
     payload["items"][0]["value"] = "88.88万"
+    new_motifs = ["radar", "wave", "chip", "dial"]
+    for item, motif in zip(payload["items"], new_motifs):
+        item["motif"] = motif
 
     res = client.put("/api/admin/daily-metrics", json=payload, headers=ADMIN)
     assert res.status_code == 200, res.text
     saved = json.loads((DATA_DIR / "daily_metrics.json").read_text(encoding="utf-8"))
     assert saved["items"][0]["value"] == "88.88万"
+    assert [item["motif"] for item in saved["items"]] == new_motifs
     assert len(saved["items"]) == 4
     assert (DATA_DIR / "daily_metrics.js").is_file()
 
@@ -253,7 +350,7 @@ def test_admin_publish_report(client):
         headers=ADMIN,
     )
     assert res.status_code == 200, res.text
-    assert (_TMP_ROOT / "reports" / "2026-12-16" / "2026-12-16_测试报告_report.md").is_file()
+    assert (REPORTS_DIR / "2026-12-16" / "2026-12-16_测试报告_report" / "2026-12-16_测试报告_report.md").is_file()
     assert res.json()["data"]["ok"] is True
 
     listed = client.get("/api/admin/reports", headers=ADMIN).json()["data"]
@@ -283,7 +380,7 @@ def test_article_edit_round_trip(client):
     route = "/api/admin/reports/" + item["id"]
     assert client.get(route).status_code == 401
     doc = client.get(route, headers=ADMIN).json()["data"]
-    src = _TMP_ROOT / "reports" / doc["relPath"]
+    src = REPORTS_DIR / doc["relPath"]
     assert doc["content"] == src.read_text()
     untouched = {p:p.read_bytes() for p in DATA_DIR.iterdir() if p.name.startswith(("daily_", "featured_"))}
     private = src.parent / "未发布私稿.md"
@@ -321,7 +418,7 @@ def test_edit_failure_rolls_back(client, monkeypatch):
     endpoint = "/api/admin/reports/" + record["id"]
     item = client.get(endpoint, headers=ADMIN).json()["data"]
     paths = [DATA_DIR/p for p in ("reports_manifest.json", "reports.js", "reports.json")]
-    paths.append(_TMP_ROOT/"reports"/item["relPath"])
+    paths.append(REPORTS_DIR / item["relPath"])
     snapshot = {p:p.read_bytes() for p in paths}
     original = publisher.atomic_write_text
     def fail_on_index(path, text):
@@ -338,7 +435,7 @@ def test_edit_keeps_workflow_metadata(client):
     import hashlib
     item = next(r for r in json.loads((DATA_DIR/"reports.json").read_text())["reports"] if r.get("priority") == "P0")
     endpoint = "/api/admin/reports/" + item["id"]
-    source = _TMP_ROOT / "reports" / item["relPath"]
+    source = REPORTS_DIR / item["relPath"]
     sidecar = source.with_suffix(".meta.json")
     meta = dict(priority="P0",event="d"*20,sha256=hashlib.sha256(source.read_bytes()).hexdigest(),workflow="2.2")
     sidecar.write_text(json.dumps(meta))
@@ -356,7 +453,7 @@ def test_edited_bulletin_overview_is_not_an_event(client):
     import hashlib
     from app.services import publisher
     day = "2026-12-20"
-    path = _TMP_ROOT / "reports"/day/(day+"_技术洞察日报.md")
+    path = REPORTS_DIR / day / (day + "_技术洞察日报") / (day + "_技术洞察日报.md")
     path.parent.mkdir(exist_ok=True, parents=True)
     header = "# 日报\n\n> **今日导语** 新技术。\n\n## 今日一览\n\n[第一项](#brief-1)\n\n"
     path.write_text(header+"## 甲\n\n原文\n\n## 乙\n\n详情")
@@ -369,3 +466,84 @@ def test_edited_bulletin_overview_is_not_an_event(client):
     assert res.status_code == 200
     edited = res.json()["data"]
     assert edited["eventIds"] == ["b"*20,"a"*20] and edited["isUpdated"]
+
+
+def test_split_index_articles_and_gzip(client):
+    idx_res = client.get("/data/reports_index.json", headers={"Accept-Encoding": "gzip"})
+    assert idx_res.status_code == 200
+    assert idx_res.headers.get("content-encoding") == "gzip"
+    assert idx_res.headers.get("cache-control") == "no-cache"
+    idx_data = idx_res.json()
+    reports_json = json.loads((DATA_DIR / "reports.json").read_text(encoding="utf-8"))
+    assert idx_data["totalReports"] == reports_json["totalReports"]
+    assert len(idx_data["reports"]) == len(reports_json["reports"])
+    sample = idx_data["reports"][0]
+    assert "content" not in sample
+    assert sample["contentFile"].startswith("data/articles/") and sample["contentFile"].endswith(".json")
+    assert len(sample["contentHash"]) == 12
+
+    art_res = client.get(f"/{sample['contentFile']}?v={sample['contentHash']}", headers={"Accept-Encoding": "gzip"})
+    assert art_res.status_code == 200
+    assert art_res.headers.get("cache-control") == "public, max-age=31536000, immutable"
+    art_data = art_res.json()
+    assert art_data["id"] == sample["id"]
+    assert art_data["contentHash"] == sample["contentHash"]
+    full_sample = next(r for r in reports_json["reports"] if r["id"] == sample["id"])
+    assert art_data["content"] == full_sample["content"]
+
+
+def test_search_reports_meta_and_body(client):
+    target = article_target()
+    # Metadata query
+    meta_res = client.get("/api/reports/search", params={"q": target["title"][:6]})
+    assert meta_res.status_code == 200
+    meta_data = meta_res.json()["data"]
+    assert meta_data["total"] >= 1
+    assert any(m["id"] == target["id"] for m in meta_data["matches"])
+
+    # Body-only unique phrase
+    unique_phrase = "独特的正文检索测试短语9876"
+    route = "/api/admin/reports/" + target["id"]
+    doc = client.get(route, headers=ADMIN).json()["data"]
+    updated_content = doc["content"] + f"\n\n{unique_phrase}。"
+    put_res = client.put(route, headers=ADMIN, json={"revision": doc["revision"], "content": updated_content})
+    assert put_res.status_code == 200
+
+    body_res = client.get("/api/reports/search", params={"q": unique_phrase})
+    assert body_res.status_code == 200
+    hits = body_res.json()["data"]["matches"]
+    assert len(hits) == 1 and hits[0]["id"] == target["id"]
+    assert unique_phrase in hits[0].get("snippet", "")
+
+    # Confirm split index & per-article file stayed synced after PUT
+    idx_data = json.loads((DATA_DIR / "reports_index.json").read_text(encoding="utf-8"))
+    idx_item = next(r for r in idx_data["reports"] if r["id"] == target["id"])
+    art_data = json.loads((DATA_DIR.parent / idx_item["contentFile"]).read_text(encoding="utf-8"))
+    assert art_data["content"] == updated_content
+    assert art_data["contentHash"] == idx_item["contentHash"]
+
+
+def test_edit_failure_rolls_back_split_artifacts(client, monkeypatch):
+    from app.services import publisher
+    record = article_target()
+    endpoint = "/api/admin/reports/" + record["id"]
+    item = client.get(endpoint, headers=ADMIN).json()["data"]
+    idx_data = json.loads((DATA_DIR / "reports_index.json").read_text(encoding="utf-8"))
+    idx_item = next(r for r in idx_data["reports"] if r["id"] == record["id"])
+    art_path = DATA_DIR.parent / idx_item["contentFile"]
+    idx_path = DATA_DIR / "reports_index.json"
+    snap_idx = idx_path.read_bytes()
+    snap_art = art_path.read_bytes()
+
+    original = publisher.atomic_write_text
+
+    def fail_on_split(path, text):
+        if path.name == "reports_index.json":
+            raise OSError("simulated split write failure")
+        original(path, text)
+
+    monkeypatch.setattr(publisher, "atomic_write_text", fail_on_split)
+    res = client.put(endpoint, headers=ADMIN, json={"revision": item["revision"], "content": "# 拆分回滚测试\n\n即将回滚。"})
+    assert res.status_code == 500
+    assert idx_path.read_bytes() == snap_idx
+    assert art_path.read_bytes() == snap_art

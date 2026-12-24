@@ -3,38 +3,90 @@
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
+import os
 import runpy
 import re
 from datetime import date, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-REPORTS_DIR = ROOT / "reports"
 OUT_DIR = Path(__file__).resolve().parent / "data"
+
+
+def resolve_reports_dir(cli_reports_dir: str = "") -> Path:
+    if cli_reports_dir.strip():
+        return Path(cli_reports_dir).resolve()
+    env_dir = os.environ.get("DC_REPORTS_DIR", "").strip()
+    if env_dir:
+        return Path(env_dir).resolve()
+    local_reports = ROOT / "reports"
+    if local_reports.is_dir():
+        return local_reports.resolve()
+    return (ROOT.parent / "DC_Bot_report").resolve()
+
+
+def resolve_render_diagram_script() -> Path | None:
+    candidates: list[Path] = []
+    env_bot = os.environ.get("DC_BOT_DIR", "").strip()
+    if env_bot:
+        candidates.append(Path(env_bot).resolve() / "insight-writer/scripts/render_diagram.py")
+    candidates.extend(
+        [
+            ROOT / "insight-writer/scripts/render_diagram.py",
+            ROOT.parent / "DC_Bot/insight-writer/scripts/render_diagram.py",
+            Path.home() / ".agents/skills/insight-writer/scripts/render_diagram.py",
+        ]
+    )
+    for c in candidates:
+        if c.is_file():
+            return c
+    return None
+
+
+REPORTS_DIR = resolve_reports_dir()
 UPDATED_TAG_RE = re.compile(r"\[UPDATED(?:\s+(\d{4}-\d{2}-\d{2}))?\]")
 
 
+PERIODIC_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("技术洞察月报", "月度报告", "月报"), "技术洞察月报"),
+    (("技术洞察周报", "每周报告", "周报"), "技术洞察周报"),
+    (("技术洞察季报", "季度报告", "季报"), "技术洞察季报"),
+    (("技术洞察年报", "年度报告", "年报"), "技术洞察年报"),
+    (("技术洞察日报", "每日报告", "日报"), "技术洞察日报"),
+)
+
+TOPIC_RULES: tuple[tuple[tuple[str, ...], str, str], ...] = (
+    (("车载健康", "健康监测", "生命体征", "儿童遗留"), "车载健康专题", "health"),
+    (("单芯片", "舱驾一体", "高通", "QCM", "NPU", "芯片", "SoC", "BPU", "UFS", "存储", "征程", "星空"), "芯片与舱驾", "soc"),
+    (("S-CORE", "Eclipse", "鸿蒙座舱", "HarmonySpace", "中间件", "MB.OS", "AIOS", "OS"), "OS与中间件", "os"),
+    (
+        (
+            "星火", "OpenAI", "GPT", "大模型", "后训练", "端侧模型",
+            "豆包", "火山引擎", "语音模型", "语音助手", "Claude", "Anthropic",
+            "Mistral", "Voxtral", "Gemini", "DeepSeek", "Kimi", "Agent",
+            "Muse", "多模态", "端云双擎", "端侧",
+        ),
+        "端侧与大模型",
+        "ai",
+    ),
+    (("OTA", "问界", "仰望", "小米", "领克", "新车", "奔驰", "大众", "东风奕派", "岚图", "蔚来", "国标"), "整车与OTA", "oem"),
+)
+
+
 def classify_report(rel_path: str, title: str) -> tuple[str, str]:
-    """Return (category_zh, track_id)."""
+    """Return (category_zh, track_id). Only periodic reports map to 'daily'."""
     text = f"{rel_path} {title}"
-    for label in ("技术洞察周报", "技术洞察月报"):
-        if label in text:
+    for keywords, label in PERIODIC_RULES:
+        if any(k in text for k in keywords):
             return label, "daily"
-    if "日报" in text:
-        return "技术洞察日报", "daily"
-    if "车载健康" in text:
-        return "车载健康专题", "health"
-    if any(k in text for k in ("单芯片", "舱驾一体", "高通", "QCM", "NPU", "芯片")):
-        return "芯片与舱驾", "soc"
-    if any(k in text for k in ("S-CORE", "Eclipse", "鸿蒙座舱", "HarmonySpace", "中间件", "OS")):
-        return "OS与中间件", "os"
-    if any(k in text for k in ("星火", "OpenAI", "GPT", "大模型", "后训练", "端侧模型")):
-        return "端侧与大模型", "ai"
-    if any(k in text for k in ("OTA", "问界", "仰望", "小米", "领克", "新车")):
-        return "整车与OTA", "oem"
-    return "技术洞察", "daily"
+    for keywords, label, track_id in TOPIC_RULES:
+        if any(k in text for k in keywords):
+            return label, track_id
+    # Never fall back to "daily" (周期简讯) for non-periodic topic reports
+    return "技术洞察", "ai"
 
 
 def strip_md_inline(text: str) -> str:
@@ -130,22 +182,114 @@ def article_metadata(path: Path, override: dict) -> dict:
     return info
 
 
+def effective_date(item: dict) -> str:
+    if item.get("isUpdated") and item.get("updatedDate"):
+        return str(item["updatedDate"])
+    return str(item.get("date", ""))
+
+
+def report_sort_key(item: dict) -> tuple:
+    return (
+        effective_date(item),
+        1 if item.get("track") == "daily" else 0,
+        str(item.get("reportDate", "")),
+        int(item.get("sourceCount", 0)),
+        str(item.get("filename", "")),
+    )
+
+
+def article_key(report_id: str) -> str:
+    return hashlib.sha256(report_id.encode("utf-8")).hexdigest()[:16]
+
+
+def content_hash(content: str) -> str:
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()[:12]
+
+
+def build_index_payload(payload: dict) -> dict:
+    index_reports = []
+    for item in payload.get("reports", []):
+        entry = {k: v for k, v in item.items() if k != "content"}
+        chash = content_hash(item.get("content", ""))
+        key = article_key(item["id"])
+        entry["contentHash"] = chash
+        entry["contentFile"] = f"data/articles/{key}.json"
+        index_reports.append(entry)
+    return {
+        "generatedAt": payload.get("generatedAt", ""),
+        "totalReports": payload.get("totalReports", len(index_reports)),
+        "dates": payload.get("dates", []),
+        "reports": index_reports,
+    }
+
+
+def write_split_artifacts(out_dir: Path, payload: dict) -> tuple[Path, int]:
+    """Write compact reports_index.json and per-article content JSON files."""
+    index_payload = build_index_payload(payload)
+    index_path = out_dir / "reports_index.json"
+    index_text = json.dumps(index_payload, ensure_ascii=False, separators=(",", ":"))
+    index_path.write_text(index_text, encoding="utf-8")
+
+    articles_dir = out_dir / "articles"
+    articles_dir.mkdir(parents=True, exist_ok=True)
+    expected_files: set[str] = set()
+    written_count = 0
+    for item in payload.get("reports", []):
+        key = article_key(item["id"])
+        fname = f"{key}.json"
+        expected_files.add(fname)
+        art_path = articles_dir / fname
+        art_text = json.dumps(
+            {
+                "id": item["id"],
+                "contentHash": content_hash(item.get("content", "")),
+                "content": item.get("content", ""),
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        art_bytes = art_text.encode("utf-8")
+        if not art_path.exists() or art_path.read_bytes() != art_bytes:
+            art_path.write_bytes(art_bytes)
+            written_count += 1
+
+    # Clean up stale article JSON files not belonging to this build
+    for existing in articles_dir.glob("*.json"):
+        if existing.name not in expected_files:
+            existing.unlink(missing_ok=True)
+
+    return index_path, len(expected_files)
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Build website/data reports index, full JSON, offline JS, and split articles.")
+    parser.add_argument("--reports-dir", default="", help="Override reports directory (defaults to DC_REPORTS_DIR, ./reports, or ../DC_Bot_report)")
+    args = parser.parse_args()
+    reports_dir = resolve_reports_dir(args.reports_dir)
+
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     overrides, published_dates = load_manifest()
     items = []
 
     diagrams = None
-    md_files = sorted(REPORTS_DIR.rglob("*.md"), key=lambda p: str(p), reverse=True)
+    md_files = sorted(reports_dir.rglob("*.md"), key=lambda p: str(p), reverse=True)
     for path in md_files:
-        rel = path.relative_to(REPORTS_DIR).as_posix()
-        date_match = re.match(r"(\d{4}-\d{2}-\d{2})", path.parent.name)
+        rel = path.relative_to(reports_dir).as_posix()
+        rel_parts = path.relative_to(reports_dir).parts
+        date_match = (
+            (re.match(r"^(\d{4}-\d{2}-\d{2})$", rel_parts[0]) if len(rel_parts) >= 2 else None)
+            or re.match(r"(\d{4}-\d{2}-\d{2})", path.parent.name)
+            or re.match(r"(\d{4}-\d{2}-\d{2})", path.name)
+        )
         report_date = date_match.group(1) if date_match else date.today().isoformat()
         mtime_date = datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d")
         content = path.read_text(encoding="utf-8")
         if "](figures/dc-" in content:
             if diagrams is None:
-                diagrams = runpy.run_path(str(ROOT / "insight-writer/scripts/render_diagram.py"))
+                renderer_script = resolve_render_diagram_script()
+                if renderer_script is None:
+                    raise FileNotFoundError("Cannot locate insight-writer/scripts/render_diagram.py (set DC_BOT_DIR)")
+                diagrams = runpy.run_path(str(renderer_script))
             diagrams["transfer"](content, path.parent, OUT_DIR.parent)
         title, summary = extract_title_and_summary(content, path.stem)
         category, track = classify_report(rel, title)
@@ -192,8 +336,12 @@ def main() -> None:
         char_count = len(re.sub(r"\s+", "", content))
         read_minutes = max(2, round(char_count / 380))
 
-        # Count [Doc-XX] references
-        doc_refs = sorted(set(re.findall(r"\[Doc-\d+\]", content)))
+        # Count [Doc-XX] / [Doc-XX, Doc-YY] / 【Doc-XX，Doc-YY】 references
+        doc_refs_set = set()
+        for grp in re.findall(r"(?:\[|【)((?:Doc-\d+)(?:(?:\s*[,，、;；/]\s*|\s+)Doc-\d+)*)(?:\]|】)", content):
+            for tag in re.findall(r"Doc-\d+", grp):
+                doc_refs_set.add(f"[{tag}]")
+        doc_refs = sorted(doc_refs_set)
 
         items.append(
             {
@@ -217,19 +365,11 @@ def main() -> None:
             }
         )
 
-    # Sort: newest push date first, daily digests at top of each push date
-    items.sort(
-        key=lambda x: (
-            x["date"],
-            1 if x["track"] == "daily" else 0,
-            x["reportDate"],
-            x["sourceCount"],
-            x["filename"],
-        ),
-        reverse=True,
-    )
+    # Sort: newest effective activity date (updatedDate if updated, else publishedDate) first,
+    # daily digests at top of each date
+    items.sort(key=report_sort_key, reverse=True)
 
-    dates = sorted({i["date"] for i in items}, reverse=True)
+    dates = sorted({effective_date(i) for i in items}, reverse=True)
     generated_at = dates[0] if dates else date.today().isoformat()
 
     payload = {
@@ -245,6 +385,8 @@ def main() -> None:
     json_path.write_text(json_text, encoding="utf-8")
     js_path.write_text(f"window.__DC_REPORTS__ = {json_text};\n", encoding="utf-8")
 
+    index_path, article_count = write_split_artifacts(OUT_DIR, payload)
+
     # Mirror dynamic JSON interfaces -> .js for offline file:// fallback (never overwrite JSON)
     mirrors = [
         ("daily_metrics.json", "daily_metrics.js", "__DC_DAILY_METRICS__"),
@@ -257,7 +399,10 @@ def main() -> None:
             src_text = src_path.read_text(encoding="utf-8").strip()
             dst_path.write_text(f"window.{var_name} = {src_text};\n", encoding="utf-8")
 
-    print(f"Generated {len(items)} reports -> {json_path} & {js_path}")
+    print(
+        f"Generated {len(items)} reports -> {json_path}, {js_path}, "
+        f"{index_path} & {article_count} articles/"
+    )
 
 
 if __name__ == "__main__":

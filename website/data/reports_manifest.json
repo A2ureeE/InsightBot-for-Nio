@@ -62,7 +62,22 @@
     "2026-12-18_奔驰_新一代S级_report.md": "2026-12-21",
     "2026-12-18_AIVA_ME7_豆包双擎_report.md": "2026-12-21",
     "2026-12-18_GB47955_组合驾驶辅助国标_report.md": "2026-12-21",
-    "2026-12-16_豆包座舱助手双擎版_v3重跑_report.md": "2026-12-22"
+    "2026-12-16_豆包座舱助手双擎版_v3重跑_report.md": "2026-12-21",
+    "2026-12-21_AIVA_MEEVO_豆包双擎落地_report.md": "2026-12-22",
+    "2026-12-22_技术洞察日报.md": "2026-12-22",
+    "2026-12-22_月之暗面_Kimi-K3.2-Flash_report.md": "2026-12-22",
+    "2026-12-21_大众_Lambda51度SoC_report.md": "2026-12-22",
+    "2026-12-21_OpenAI_Voyager-GPT-Ada_report.md": "2026-12-22",
+    "2026-12-21_Anthropic_Claude-5.6_report.md": "2026-12-22",
+    "2026-12-21_Mistral_Voxtral-3.1_report.md": "2026-12-22",
+    "2026-12-21_Meta_Muse-Network_report.md": "2026-12-22",
+    "2026-12-21_东风奕派_火山引擎AI座舱_report.md": "2026-12-22",
+    "2026-12-21_慧荣_车载UFS主控_report.md": "2026-12-22",
+    "2026-12-23_技术洞察日报.md": "2026-12-23",
+    "2026-12-23_小鹏_XOS-6.4.0_report.md": "2026-12-23",
+    "2026-12-23_WorldLabs_Martel_report.md": "2026-12-23",
+    "2026-12-22_通用_OnStar-Gemini_report.md": "2026-12-23",
+    "2026-12-23_昆仑万维_Mureka-V9.6_report.md": "2026-12-23"
   },
   "overrides": {
     "2026-12-14_华为云_座舱云车机_report.md": {
@@ -269,7 +284,39 @@
       "track": "ai",
       "category": "端侧与大模型",
       "priority": "P0",
-      "summary": "豆包大模型首次部署车载端侧，语音与多模态双模型常驻感知、快思考1秒响应，云端承接慢思考动态路由。报告拆解双擎路由机制、端侧常驻交互、AIVA ME7原子能力调度与舱驾协同、座舱SoC与域隔离四条主线，并给出NIO座舱选型与POC启示。"
+      "summary": "火山引擎发布豆包座舱助手双擎版，豆包大模型首次部署至车载端侧：端侧语音与多模态双模型常驻感知、快思考 1 秒响应，云端承接慢思考，首搭 AIVA ME7。",
+      "updated": true,
+      "updatedDate": "2026-12-22"
+    },
+    "2026-12-21_AIVA_MEEVO_豆包双擎落地_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
+    },
+    "2026-12-21_Mistral_Voxtral-3.1_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
+    },
+    "2026-12-21_Meta_Muse-Network_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
+    },
+    "2026-12-21_Anthropic_Claude-5.6_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
+    },
+    "2026-12-21_慧荣_车载UFS主控_report.md": {
+      "track": "soc",
+      "category": "芯片与舱驾"
+    },
+    "2026-12-21_东风奕派_火山引擎AI座舱_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
+    },
+    "2026-12-21_OpenAI_Voyager-GPT-Ada_report.md": {
+      "updated": true,
+      "updatedDate": "2026-12-23",
+      "priority": "P0",
+      "summary": "OpenAI 于 12 月 21 日启动 Voyager 计划，以纯受邀制向企业与科研机构开放未发布的前沿模型 GPT-Ada。本篇深析其本体能力证据——从系统卡附录反推家族归属与评测贴线特征——再拆受邀制准入与商业化条款、首批伙伴实测与人机协作工作流，并按公开性给全部证据分档：可复刻工件最硬、官方仿真与精选证言最软；…"
     }
   }
 }

@@ -61,6 +61,11 @@
 
   window.DCApi = {
     config,
+    searchReports(query, limit) {
+      const q = encodeURIComponent(String(query || ""));
+      const l = Number.isFinite(limit) ? `&limit=${encodeURIComponent(limit)}` : "";
+      return request(`/api/reports/search?q=${q}${l}`);
+    },
     getFeedback(id) {
       return request(`/api/reports/${encodeURIComponent(id)}/feedback`);
     },
@@ -84,6 +89,22 @@
     },
     removeSubscription(topic) {
       return request(`/api/subscriptions/${encodeURIComponent(topic)}`, { method: "DELETE" });
+    },
+    listSystemFeedback() {
+      return request("/api/system-feedback");
+    },
+    addSystemFeedback(content, category, contact) {
+      return request("/api/system-feedback", {
+        method: "POST",
+        body: JSON.stringify({
+          content,
+          category: category || "功能建议",
+          contact: contact || "",
+        }),
+      });
+    },
+    removeSystemFeedback(id) {
+      return request(`/api/system-feedback/${encodeURIComponent(id)}`, { method: "DELETE" });
     },
   };
 })();

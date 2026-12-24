@@ -47,13 +47,22 @@ def atomic_write_json(path: Path, payload: Any) -> None:
     atomic_write_text(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
 
 
+def _subprocess_env() -> Dict[str, str]:
+    env = os.environ.copy()
+    env["DC_WEB_DIR"] = str(config.WEB_ROOT)
+    env["DC_BOT_DIR"] = str(config.BOT_ROOT)
+    env["DC_REPORTS_DIR"] = str(config.REPORTS_DIR)
+    return env
+
+
 def _run_script(script: Path, args: List[str]) -> Dict[str, Any]:
     proc = subprocess.run(
         [sys.executable, str(script), *args],
-        cwd=str(config.DC_ROOT),
+        cwd=str(config.WEB_ROOT),
         capture_output=True,
         text=True,
         check=False,
+        env=_subprocess_env(),
     )
     try:
         payload = json.loads(proc.stdout)
@@ -74,11 +83,12 @@ def run_publish(args: List[str]) -> Dict[str, Any]:
 
 def run_build() -> Dict[str, Any]:
     proc = subprocess.run(
-        [sys.executable, str(config.BUILD_SCRIPT)],
-        cwd=str(config.DC_ROOT),
+        [sys.executable, str(config.BUILD_SCRIPT), "--reports-dir", str(config.REPORTS_DIR)],
+        cwd=str(config.WEB_ROOT),
         capture_output=True,
         text=True,
         check=False,
+        env=_subprocess_env(),
     )
     return {
         "ok": proc.returncode == 0,
@@ -134,6 +144,8 @@ def save_daily_metrics(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "build-and-verify",
                 "--website-dir",
                 str(config.WEBSITE_DIR),
+                "--reports-dir",
+                str(config.REPORTS_DIR),
                 "--scope",
                 "single",
                 "--skip-build",
@@ -218,7 +230,7 @@ def publish_report(payload: Dict[str, Any]) -> Dict[str, Any]:
         if value:
             override[field] = value
 
-    target = config.REPORTS_DIR / report_date / filename
+    target = config.REPORTS_DIR / report_date / Path(filename).stem / filename
     with publish_lock():
         if target.exists() or any(r.get("filename") == filename for r in reports_service.list_reports()):
             raise ApiError(409, "article_exists", "文件名已存在，请在文章管理中选择原文进行更新")
@@ -253,6 +265,8 @@ def publish_report(payload: Dict[str, Any]) -> Dict[str, Any]:
                 "build-and-verify",
                 "--website-dir",
                 str(config.WEBSITE_DIR),
+                "--reports-dir",
+                str(config.REPORTS_DIR),
                 "--scope",
                 "single",
                 "--expected-files",
@@ -278,4 +292,8 @@ def _rollback_report(target: Path, original: str | None) -> None:
         atomic_write_text(target, original)
     else:
         target.unlink(missing_ok=True)
+        try:
+            target.parent.rmdir()
+        except OSError:
+            pass
     run_build()

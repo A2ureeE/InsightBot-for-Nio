@@ -4,10 +4,12 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory=/opt/DC_techreport/server
-Environment=DC_ROOT=/opt/DC_techreport
+WorkingDirectory=/opt/DC_techreport/DC_Web/server
+Environment=DC_WEB_DIR=/opt/DC_techreport/DC_Web
+Environment=DC_BOT_DIR=/opt/DC_techreport/DC_Bot
+Environment=DC_REPORTS_DIR=/opt/DC_techreport/DC_Bot_report
 Environment=DC_ALLOWED_HOSTS=dc-insight.internal,127.0.0.1,localhost
-Environment=DC_DB_PATH=/opt/DC_techreport/server/data/dc_insight.db
+Environment=DC_DB_PATH=/opt/DC_techreport/DC_Web/server/data/dc_insight.db
 EnvironmentFile=-/etc/dc-insight/api.env
 ExecStart=/usr/bin/env python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
 Restart=always

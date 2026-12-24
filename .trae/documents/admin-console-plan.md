@@ -57,7 +57,7 @@ window.AdminAPI = {
 ## 验证
 
 ```bash
-cd /Users/azure.zhang/Desktop/work/DC_techreport/website && python3 -m http.server 8765
+cd DC_Web/website && python3 -m http.server 8765
 ```
 
 打开 `http://127.0.0.1:8765/admin.html`，检查点：

@@ -240,7 +240,6 @@
 
 .adm-preview-card {
   cursor: default;
-  pointer-events: none;
 }
 
 /* ---------- 精华选择 ---------- */
@@ -345,6 +344,43 @@
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--sand-12);
+}
+
+.adm-feedback-item {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+
+.adm-feedback-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.adm-feedback-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  margin-bottom: 6px;
+}
+
+.adm-feedback-content {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.adm-feedback-contact {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--cobalt);
+  overflow-wrap: anywhere;
+}
+
+.adm-feedback-remove {
+  flex-shrink: 0;
 }
 
 @media (max-width: 900px) {

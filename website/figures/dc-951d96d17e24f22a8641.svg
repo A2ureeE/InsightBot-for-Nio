@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="772" viewBox="0 0 1000 772" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif">
+<title>OnStar AI Assistant 端云混合语音链路 · 公开流程</title><metadata>{&quot;kind&quot;:&quot;公开流程&quot;,&quot;refs&quot;:[&quot;Doc-04&quot;],&quot;rows&quot;:[[[&quot;麦克风阵列采集语音&quot;,&quot;ASR 转写文本，原始音频不出车&quot;]],[[&quot;车端紧凑 NLU 意图分类&quot;,&quot;300ms 内完成分类，无云端往返&quot;]],[[&quot;高置信且已支持车控&quot;,&quot;直达本地 fulfillment 执行&quot;],[&quot;开放域对话或模糊意图&quot;,&quot;经 GM 云环境调 Gemini&quot;]],[[&quot;GM 编排与执行层闭环确认&quot;,&quot;校验意图白名单与载荷，经 VHAL 落地&quot;]],[[&quot;语音与车机屏反馈驾驶者&quot;,&quot;执行结果经 VHAL 码值确认后播报&quot;]]],&quot;title&quot;:&quot;OnStar AI Assistant 端云混合语音链路&quot;}</metadata>
+<rect width="1000" height="772" rx="22" fill="#f7f9fc"/>
+<rect x="34" y="33" width="7" height="32" rx="3" fill="#119380"/>
+<text x="56" y="60" font-size="32" font-weight="700" fill="#17344c">OnStar AI Assistant 端云混合语音链路</text>
+<rect x="819" y="26" width="147" height="47" rx="23" fill="#203e56"/>
+<text x="892" y="58" font-size="24" text-anchor="middle" fill="white">公开流程</text>
+<rect x="34" y="100" width="932" height="94" rx="15" fill="#e2f4ef" stroke="#11675f" stroke-opacity=".22"/>
+<text x="500" y="137" text-anchor="middle" font-weight="650" font-size="28" fill="#11675f">麦克风阵列采集语音</text>
+<text x="500" y="173" text-anchor="middle" font-size="23" fill="#30495e">ASR 转写文本，原始音频不出车</text>
+<rect x="34" y="231" width="932" height="94" rx="15" fill="#e7effe" stroke="#2958a0" stroke-opacity=".22"/>
+<text x="500" y="268" text-anchor="middle" font-weight="650" font-size="28" fill="#2958a0">车端紧凑 NLU 意图分类</text>
+<text x="500" y="304" text-anchor="middle" font-size="23" fill="#30495e">300ms 内完成分类，无云端往返</text>
+<path d="M500 194v17M500 210v18m-6 -7l6 7 6 -7" fill="none" stroke="#597588" stroke-width="3" stroke-linejoin="round"/>
+<rect x="34" y="362" width="457" height="94" rx="15" fill="#e2f4ef" stroke="#11675f" stroke-opacity=".22"/>
+<text x="262" y="399" text-anchor="middle" font-weight="650" font-size="28" fill="#11675f">高置信且已支持车控</text>
+<text x="262" y="435" text-anchor="middle" font-size="23" fill="#30495e">直达本地 fulfillment 执行</text>
+<rect x="509" y="362" width="457" height="94" rx="15" fill="#e7effe" stroke="#2958a0" stroke-opacity=".22"/>
+<text x="737" y="399" text-anchor="middle" font-weight="650" font-size="28" fill="#2958a0">开放域对话或模糊意图</text>
+<text x="737" y="435" text-anchor="middle" font-size="23" fill="#30495e">经 GM 云环境调 Gemini</text>
+<path d="M500 325v17M262 342H737M262 341v18m-6 -7l6 7 6 -7M737 341v18m-6 -7l6 7 6 -7" fill="none" stroke="#597588" stroke-width="3" stroke-linejoin="round"/>
+<rect x="34" y="493" width="932" height="94" rx="15" fill="#e7effe" stroke="#2958a0" stroke-opacity=".22"/>
+<text x="500" y="530" text-anchor="middle" font-weight="650" font-size="28" fill="#2958a0">GM 编排与执行层闭环确认</text>
+<text x="500" y="566" text-anchor="middle" font-size="23" fill="#30495e">校验意图白名单与载荷，经 VHAL 落地</text>
+<path d="M262 456v17M737 456v17M262 473H737M500 472v18m-6 -7l6 7 6 -7" fill="none" stroke="#597588" stroke-width="3" stroke-linejoin="round"/>
+<rect x="34" y="624" width="932" height="94" rx="15" fill="#d7e6f0" stroke="#17344c" stroke-opacity=".22"/>
+<text x="500" y="661" text-anchor="middle" font-weight="650" font-size="28" fill="#17344c">语音与车机屏反馈驾驶者</text>
+<text x="500" y="697" text-anchor="middle" font-size="23" fill="#30495e">执行结果经 VHAL 码值确认后播报</text>
+<path d="M500 587v17M500 603v18m-6 -7l6 7 6 -7" fill="none" stroke="#597588" stroke-width="3" stroke-linejoin="round"/>
+</svg>

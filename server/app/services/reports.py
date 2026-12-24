@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
+import re
 import threading
 from typing import Any, Dict, List, Optional
 
@@ -31,7 +33,19 @@ META_KEYS = (
     "readMinutes",
     "charCount",
     "sourceCount",
+    "eventId",
+    "eventIds",
 )
+
+OPTIONAL_META_KEYS = ("eventId", "eventIds")
+
+
+def article_key(report_id: str) -> str:
+    return hashlib.sha256(report_id.encode("utf-8")).hexdigest()[:16]
+
+
+def content_hash(content: str) -> str:
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()[:12]
 
 
 def publish_module() -> Any:
@@ -67,7 +81,79 @@ def list_reports() -> List[Dict[str, Any]]:
 
 
 def list_reports_meta() -> List[Dict[str, Any]]:
-    return [{key: report.get(key) for key in META_KEYS} for report in list_reports()]
+    result: List[Dict[str, Any]] = []
+    for report in list_reports():
+        meta = {key: report.get(key) for key in META_KEYS if key not in OPTIONAL_META_KEYS or key in report}
+        if "id" in report:
+            content = report.get("content", "")
+            meta["contentHash"] = content_hash(content)
+            meta["contentFile"] = f"data/articles/{article_key(report['id'])}.json"
+        result.append(meta)
+    return result
+
+
+def _plain_snippet(content: str, query: str) -> str:
+    """Extract a short plain-text snippet around the first case-insensitive match."""
+    idx = content.lower().find(query.lower())
+    if idx < 0:
+        return ""
+    start = max(0, idx - 36)
+    end = min(len(content), idx + len(query) + 64)
+    raw = content[start:end]
+    cleaned = re.sub(r"\[UPDATED(?:\s+\d{4}-\d{2}-\d{2})?\]", "", raw)
+    cleaned = re.sub(r"<sup>.*?</sup>", "", cleaned)
+    cleaned = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", cleaned)
+    cleaned = re.sub(r"[#>*_`|]+", " ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if start > 0 and cleaned:
+        cleaned = "…" + cleaned
+    if end < len(content) and cleaned:
+        cleaned = cleaned + "…"
+    return cleaned
+
+
+def search_reports(query: str, limit: int = 50) -> Dict[str, Any]:
+    q = query.strip()
+    if not q:
+        return {"query": "", "total": 0, "matches": []}
+    ql = q.lower()
+    meta_hits: List[Dict[str, Any]] = []
+    body_hits: List[Dict[str, Any]] = []
+    for report in list_reports():
+        title = str(report.get("title", ""))
+        summary = str(report.get("summary", ""))
+        category = str(report.get("category", ""))
+        filename = str(report.get("filename", ""))
+        content = str(report.get("content", ""))
+        in_meta = (
+            ql in title.lower()
+            or ql in summary.lower()
+            or ql in category.lower()
+            or ql in filename.lower()
+        )
+        in_body = ql in content.lower()
+        if not in_meta and not in_body:
+            continue
+        item: Dict[str, Any] = {
+            "id": report.get("id", ""),
+            "title": title,
+            "category": category,
+            "date": report.get("date", ""),
+            "publishedDate": report.get("publishedDate", ""),
+            "updatedDate": report.get("updatedDate", ""),
+            "isUpdated": bool(report.get("isUpdated")),
+            "priority": report.get("priority"),
+            "track": report.get("track", ""),
+        }
+        if not in_meta and in_body:
+            snippet = _plain_snippet(content, q)
+            if snippet:
+                item["snippet"] = snippet
+            body_hits.append(item)
+        else:
+            meta_hits.append(item)
+    ordered = meta_hits + body_hits
+    return {"query": q, "total": len(ordered), "matches": ordered[:limit]}
 
 
 def report_exists(report_id: str) -> bool:

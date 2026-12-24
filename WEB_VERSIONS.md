@@ -1,6 +1,6 @@
 # DC 网站版本记录
 
-本仓管理 website、website_archive、server、deploy 和 .trae/documents。正式报告源文件、发布脚本和调研流程由工作流仓管理。网站仓保存已构建的展示数据，重新构建或通过后端调用发布脚本时仍需工作流仓的对应文件。
+本仓管理 `DC_Web/`（`website/`、`server/`、`deploy/`、`website_archive/` 和 `.trae/documents`）。正式报告源文件存放在平级目录 `DC_Bot_report/`，发布脚本和调研流程由平级仓库 `DC_Bot/` 管理。可通过环境变量 `DC_WEB_DIR`、`DC_BOT_DIR`、`DC_REPORTS_DIR` 覆盖默认相对路径。
 
 ## 首次导入
 

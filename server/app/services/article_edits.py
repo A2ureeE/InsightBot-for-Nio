@@ -4,6 +4,7 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -91,7 +92,7 @@ def rebuild(item, source, original, content, manifest, today):
         if "](figures/dc-" in content:
             renderer = Path("insight-writer/scripts/render_diagram.py")
             (work / renderer).parent.mkdir(parents=True)
-            shutil.copy2(config.DC_ROOT / renderer, work / renderer)
+            shutil.copy2(config.RENDER_DIAGRAM_SCRIPT, work / renderer)
             for filename in set(re.findall(r"\]\(figures/(dc-[\w-]+\.svg)\)", content)):
                 fig = source.parent / "figures" / filename
                 if not fig.is_file() or fig.is_symlink() or fig.parent.is_symlink() or not (config.WEBSITE_DIR/"figures"/filename).is_file():
@@ -103,7 +104,10 @@ def rebuild(item, source, original, content, manifest, today):
         (data / "reports_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         script = data.parent / "build.py"
         shutil.copy2(config.BUILD_SCRIPT, script)
-        run = subprocess.run([sys.executable, str(script)], capture_output=True, timeout=30)
+        build_env = os.environ.copy()
+        build_env.pop("DC_REPORTS_DIR", None)
+        build_env["DC_BOT_DIR"] = str(config.BOT_ROOT)
+        run = subprocess.run([sys.executable, str(script)], capture_output=True, timeout=30, env=build_env)
         if run.returncode:
             raise ApiError(400, "build_failed", "渲染失败，请检查 Markdown、图片与引用。已保留原稿。")
         records = read_json(data / "reports.json")["reports"]
@@ -142,6 +146,24 @@ def update_article(report_id: str, revision: str, content: str):
         except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
             raise ApiError(500, "build_failed", "构建未完成，原文保持不变") from exc
         item.update(record)
+        def effective_date(entry):
+            if entry.get("isUpdated") and entry.get("updatedDate"):
+                return str(entry["updatedDate"])
+            return str(entry.get("date", ""))
+
+        def report_sort_key(entry):
+            return (
+                effective_date(entry),
+                1 if entry.get("track") == "daily" else 0,
+                str(entry.get("reportDate", "")),
+                int(entry.get("sourceCount", 0)),
+                str(entry.get("filename", "")),
+            )
+
+        inventory["reports"].sort(key=report_sort_key, reverse=True)
+        inventory["dates"] = sorted({effective_date(entry) for entry in inventory["reports"]}, reverse=True)
+        if inventory["dates"]:
+            inventory["generatedAt"] = inventory["dates"][0]
         def dump(value):
             return json.dumps(value, ensure_ascii=False, indent=2)
         files = {source: content, manifest_path: dump(manifest)+"\n"}
@@ -150,6 +172,36 @@ def update_article(report_id: str, revision: str, content: str):
         payload = dump(inventory)
         files[data / "reports.js"] = "window.__DC_REPORTS__ = " + payload + ";\n"
         files[data / "reports.json"] = payload
+        # Keep compact split index and per-article JSON in lockstep (atomic write & rollback)
+        def _article_key(rid: str) -> str:
+            return hashlib.sha256(rid.encode("utf-8")).hexdigest()[:16]
+
+        def _content_hash(text: str) -> str:
+            return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+        index_reports = []
+        for entry in inventory["reports"]:
+            idx_entry = {k: v for k, v in entry.items() if k != "content"}
+            idx_entry["contentHash"] = _content_hash(entry.get("content", ""))
+            idx_entry["contentFile"] = f"data/articles/{_article_key(entry['id'])}.json"
+            index_reports.append(idx_entry)
+        index_payload = {
+            "generatedAt": inventory.get("generatedAt", ""),
+            "totalReports": inventory.get("totalReports", len(index_reports)),
+            "dates": inventory.get("dates", []),
+            "reports": index_reports,
+        }
+        files[data / "reports_index.json"] = json.dumps(index_payload, ensure_ascii=False, separators=(",", ":"))
+        art_key = _article_key(item["id"])
+        files[data / "articles" / f"{art_key}.json"] = json.dumps(
+            {
+                "id": item["id"],
+                "contentHash": _content_hash(item.get("content", "")),
+                "content": item.get("content", ""),
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
         previous = {}
         try:
             for path, text in files.items():

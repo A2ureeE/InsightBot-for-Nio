@@ -14,123 +14,166 @@
       .replace(/"/g, "&quot;");
   }
 
-  /* ------------------------------------------------------------------------
-     1. 6-LAYER ARCHITECTURE DATA
-     ------------------------------------------------------------------------ */
+  // Six views of the same workflow. The file directory and both demos share HANDOFFS below.
   const ARCH_LAYERS = [
     { id: "presentation", name: "知识库与阅读", tag: "PORTAL", category: "bus",
-      short: "展示周期简讯与获批专题，支持检索和订阅。",
-      role: "读者可以从首页数字进入对应简讯或专题，也可以从重点深析轮播打开指定文章。标题旁的显微镜代表 P0 深度技术剖析，星环行星代表 P1 前沿技术探索。",
-      components: ["index.html", "app.js", "reports.json", "reports.js"],
-      contract: "在线读取网站数据，离线阅读使用同批构建的 JS 镜像。",
-      rule: "周期发布只在数字齐备时更新四卡。重点深析只接受专门的置顶请求。" },
-    { id: "orchestration", name: "事件调度", tag: "ORCHESTRATION", category: "bus",
-      short: "分别记录简讯、技术研究和发布状态。",
-      role: "编排器在事件核验后启动对应研究。当期简讯可以独立成刊，单项技术研究超时不影响其他已核实事件。跨期复用已有资料，实质进展决定入刊时间。",
-      components: ["tech_insight_pipeline.py", "bot_v21.py", "bot_v22.py", "dispatch_v21.py", "local_qwen_runner.py"],
-      contract: "周期模式按北京时间确定窗口，指定专题从三个视角搜集资料，最终只交付一篇整稿。",
-      rule: "每个事件最多定向补搜一次，写前检查与终审共用这次机会。" },
-    { id: "skills", name: "技术研究与写作", tag: "RESEARCH", category: "llm",
-      short: "研究按技术原理分工，主笔按全文逻辑分章。",
-      role: "研究员和写手分别负责一项技术。技术稿齐备后，P0 沿用户体验回溯实现链路，P1 推演可迁移的座舱场景。总主笔据此规划并完成一篇专题。",
-      components: ["qus.json", "branches.json", "tech_report.md", "tech_index.json", "experience.json", "scenarios.json", "pre_write.json"],
-      contract: "技术稿目标 1500–3000 字，事实索引目标 300–500 字。每个原理有独立证据和边界。",
-      rule: "总主笔自行组织和创作正文。正式标题、导读、综合研判与 NIO 价值建议留到成文后。" },
-    { id: "scripts", name: "脚本与质量检查", tag: "VALIDATION", category: "zero",
-      short: "管理来源编号、格式、图表、引用与发布校验。",
-      role: "脚本按原文核查证据片段，生成引用编号，检查图表和正文。两位审稿人分别审查同一份稿件，脚本合并审稿意见并核对文件是否变化。",
-      components: ["synthesize.py", "polish.py", "verify_lint.py", "dual_review.py", "release_v21.py"],
-      contract: "轻量润色只接受有原文定位的修改，单轮正文改动预算为 8%。",
-      rule: "静态检查和双审通过才能归档长文。发布前在隔离副本检查页面。" },
-    { id: "acquisition", name: "原文采集与核验", tag: "SOURCES", category: "zero",
-      short: "先核验事件，再补足不同技术所需的原始证据。",
-      role: "核查实际进展日期、来源和数字口径。研究按问题分配官方工程与代码、独立实测与竞品、海外英文与论文等检索任务。",
-      components: ["fetch_to_md.py", "sources/", "evidence.json"],
-      contract: "逐条记录原句、来源链接、适用范围与证据属性，区分厂商确认、独立验证、正式文本及同类参照。",
-      rule: "只有同类参照时，不能据此确认目标产品已采用某项实现。" },
-    { id: "databus", name: "事件与证据存储", tag: "EVENT STORE", category: "bus",
-      short: "跨期复用核实结果，按分支保留研究进度。",
-      role: "工作目录按事件与实质进展隔离。同一事件内共享来源编号，分支文章与索引按技术分别保存。重试时核对任务、证据和文章内容，复用未发生变化的成果。",
-      components: ["state.json", "bulletin.json", "facts.json", "queue.json", "performance.jsonl"],
-      contract: "事件目录保存事实和状态，批次目录保存入刊清单、运行结果与耗时记录。",
-      rule: "内部材料与对外报告分开。Drop 只保留规范化网址的指纹。" },
+      short: "读者从简讯中的事件跳转到专题。",
+      role: "简讯的 events 数组按条目顺序预留位置。专题通过审核后，网页用相同的事件编号匹配全文。P2 的位置起初为空，升级后可以回填。",
+      components: ["reports.json", "reports.js", "daily_metrics.json", "featured_deep_dives.json"],
+      contract: "在线读取 JSON，离线读取同批构建的 JS 镜像。",
+      rule: "仅周期发布可更新四项数字。重点深析轮播只在收到明确指令时更新。" },
+    { id: "orchestration", name: "任务编排", tag: "ORCHESTRATION", category: "bus",
+      short: "按事件调度联网采集与离线写作。",
+      role: "背景核实后，单个事件就可以继续深研。周期简讯等待本批背景处理结束。专题按事件推进，全部分支写完后才能交给该篇总主笔。",
+      components: ["tech_insight_pipeline.py", "batch_queue.py", "_batch_state.json"],
+      contract: "联网池默认 4 个名额，离线池默认 2 个。Python 路径的简讯导语和发布任务另行调度。",
+      rule: "路径 A 由 Python 编排，路径 B 由宿主逐步派发。二者在分章、P1 写作和历史稿更新上有差异。" },
+    { id: "skills", name: "研究与写作", tag: "WRITING", category: "llm",
+      short: "按证据分配章节，按问题组织专题。",
+      role: "路径 B 的 P0 先分 2–4 个方向采集，再由大纲规划员根据原文索引划分章节。分支写手交出正文和摘要，总主笔从摘要提炼跨章判断。P1 交给一位写手直接成稿。",
+      components: ["qus.json", "tech_plan.json", "tech_report.md", "tech_meta.json", "_chief_plan.json"],
+      contract: "路径 A 的 P0 和 P1 都按研究分支写作，再由脚本合成整篇。",
+      rule: "总主笔只读背景和分支摘要。参数条件与证据边界需要写进摘要，否则跨章研判可能遗漏限制。" },
+    { id: "scripts", name: "组稿与检查", tag: "VALIDATION", category: "zero",
+      short: "脚本合成正文，检查引文、配图与格式。",
+      role: "组稿脚本按总主笔的计划排列技术稿、处理图片并生成参考来源。润色脚本保护数字、引用和表格。静态检查后，一位审稿人检查导读、图文和排版。",
+      components: ["assemble_v2.py", "polish.py", "verify_lint.py", "draft_report.md"],
+      contract: "正式专题将 Markdown 正文与同名 .meta.json 一起交付给网站。",
+      rule: "引用编号存在只能证明能找到来源。参数是否适用、结论是否有原文支持，仍要在采集和写作时核实。" },
+    { id: "acquisition", name: "公开资料采集", tag: "SOURCES", category: "zero",
+      short: "按日期核验事件，再查技术原文。",
+      role: "周期检索覆盖六个赛道。指定主题从官方发布、生态落地、同类路线三个方向检索。研究员核对日期、口径和实际交付，技术分支再查论文、代码、工程文档和实测。",
+      components: ["tracks.json", "recommended_sources.json", "fetch_to_md.py", "check_docs.py"],
+      contract: "原文以 Markdown 保存，按同一事件去重编号。失败链接可记入 _failures.md。",
+      rule: "同类论文能说明一种做法可行。要认定产品采用了这种做法，还要找到针对该产品的直接证据。" },
+    { id: "databus", name: "文件交接与归档", tag: "FILES", category: "bus",
+      short: "批次保存进度，事件目录保存原文与草稿。",
+      role: "每位代理只接收当步任务、文件位置和必要的结构化结果。规划和队列属于本批任务，文献、分支稿与审核记录属于具体事件。读者只在网站看到正式内容。",
+      components: ["*_洞察规划.json", "_batch_state.json", "bg.md", "Doc-*.md", "*_report.meta.json"],
+      contract: "同一事件内用 Doc 编号引用原文。简讯与独立报告之间用 20 位事件编号关联。",
+      rule: "brief_done 对 P2 表示本条完成，对 P0 和 P1 表示仍需独立报告。待跟进事项另存 _pending_watchlist.json。" },
   ].map((layer, i) => ({ ...layer, idx: String(i + 1).padStart(2, "0") }));
 
-  // Coordinates are grid cells. Each route and the simulator use the same stage definitions.
-  function step(col, row, tone, badge, title, summary, input, output, scripts, network) {
-    return { col, row, tone, badge, title, summary, input, output, scripts, network,
-      io: input + " → " + output, hops: [] };
+  // Strings beginning with “（” describe in-memory messages, never implied files.
+  const plan = "*_洞察规划.json", queue = "_batch_state.json", watch = "_pending_watchlist.json";
+  const dropped = "_dropped_fingerprints.json", docs = "Doc-*.md", raw = "<前缀>_<日期>_<标题>.md";
+  const bg = "bg.md", meta = "bg_meta.json", qus = "qus.json", draft = "draft_report.md";
+  const article = "*_report.md", sidecar = "*_report.meta.json", diagram = "dc-*.svg";
+  const brief = "*_技术洞察[日周月]报.md", slots = "*_技术洞察[日周月]报.meta.json";
+  const manifest = "reports_manifest.json", metrics = "daily_metrics.json", featured = "featured_deep_dives.json";
+  const trackFiles = ["track_*.json", "<赛道>.json", "*_topic_*.json"];
+  const fileGroups = { plan:"规划与队列", collect:"采集与简讯", write:"研究与写作", review:"润色与审核", update:"升级与续篇", publish:"归档与发布" };
+  function handoff(group, label, owner, input, output, next, note = "") {
+    return {group, label, owner, input, output, next, note};
+  }
+  const HANDOFFS = {
+    master: handoff("plan", "任务编排", "dc-insight-workflow",
+      ["SKILL.md", "（日期、窗口或主题）"], ["（任务参数与文件路径）"], "规划员或历史稿复用", "路径 A 使用 tech_insight_pipeline.py，路径 B 由宿主派发。"),
+    runner: handoff("plan", "本地模型运行", "local_qwen_runner.py", ["tech_insight_pipeline.py", "（任务 JSON 或文件）"], ["run_*.log", "（执行结果 JSON）"], "编排器与运行记录", "可选的路径 A 运行方式。模型会话并发默认 2，与任务池分开设置。"),
+    scan: handoff("plan", "赛道与主题扫描", "insight-planner · Planner",
+      ["tracks.json", "priority_rules.json", "recommended_sources.json", "track-worker-prompt.md"], trackFiles, "合并规划",
+      "依次为 B 的赛道文件示例、A 的赛道文件和 A 的专题视角文件，三选一。"),
+    trim: handoff("plan", "检索结果裁剪", "trim_search.py", ["（检索结果或标准输入）"], ["（精简文本或 JSON）"], "赛道扫描员", "仅在结果过长时使用。可重定向保存，例如 *_trim.txt 或 *_trim.json。"),
+    merge: handoff("plan", "合并与定级", "merge_plan.py", [...trackFiles, dropped], [plan, dropped], "队列初始化", "按实际入口读取对应的一组扫描结果。"),
+    drop: handoff("plan", "噪音过滤", "drop_filter.py", ["（已确认的噪音条目）", dropped], [dropped], "后续规划去重", "聚合页、截断页不写入指纹库。"),
+    queue: handoff("plan", "领单与记账", "insight-retriever · batch_queue.py", [plan, queue, watch], [queue, watch, plan], "背景核验或接续专题", "首次运行会建立队列。待跟进清单与规划仅在有变更时回写。"),
+    lookup: handoff("collect", "历史查重", "local_dedup.py", ["item_*.json", bg, docs, article, sidecar], ["（命中结果 JSON）"], "研究员", "事件也可直接传入。B 核对旧报告等级和 60 天更新窗口，A 默认执行更新探测。"),
+    fresh: handoff("collect", "核对是否有新进展", "FreshCheck", ["（当前事件与历史命中摘要）"], ["（是否更新与理由 JSON）"], "背景研究员或跳过本条", "路径 A 在查重命中时调用，不单独保存结果文件。"),
+    fetch: handoff("collect", "原文提取", "fetch_to_md.py", ["（公开链接）"], [raw, "_failures.md"], "背景或技术研究员", "文件前缀由调用方指定，采集失败时由研究员记录链接。"),
+    research: handoff("collect", "背景核验与调级", "public-research · Researcher",
+      ["（当前事件与查重结果）", "recommended_sources.json", "priority_rules.json", "researcher-prompt.md", raw], [bg, meta, docs, qus], "简讯、深研与队列", "仅 P0、P1 生成 qus.json。无有效信息可转待跟进。"),
+    lead: handoff("collect", "周期导语", "BriefLead", [bg, meta], ["lead.txt", "（导语文本）"], "简讯组稿", "B 可用文本文件，A 直接传递导语。"),
+    brief: handoff("collect", "周期简讯组稿", "brief_builder.py", [bg, meta, "lead.txt"], [brief, slots], "第一阶段发布", "导语也可直接传入。按条目顺序为 P0、P1 预留事件编号。"),
+    deep: handoff("write", "补充技术原文", "public-deep-research · DeepResearcher",
+      [bg, qus, "recommended_sources.json", "deep-angles-and-gate.md", docs], [raw, "_failures.md"], "文献去重", "P0 分支保存至 tech/T*/。P1 在 B 使用 sources/，在 A 使用技术分支目录。"),
+    docs: handoff("write", "去重与编号", "check_docs.py", [raw, docs, article], [docs, "（文献检查 JSON）"], "大纲规划员或写手", "同一事件统一编号。原地更新才需旧报告来接续编号。"),
+    read: handoff("write", "读取原文", "parse_docs.py", [docs], ["（索引、摘录或图片清单）"], "大纲规划员与写手", "按 Doc 编号批量读取，结果不要求另存索引文件。"),
+    outline: handoff("write", "P0 章节规划", "insight-writer · Outline-Planner",
+      [bg, qus, docs, "_prev_covered.json"], ["tech_plan.json"], "各分支写手", "仅路径 B。通过文献索引分章，续篇才读前篇清单。"),
+    writer: handoff("write", "分支写作", "Tech-Writer", ["tech_plan.json", qus, docs, "classic-style-guide.md", "research-questions.md"], ["tech_report.md", "tech_meta.json"], "正文交组稿脚本，摘要交总主笔", "B 的 P0 按章节分工。A 的 P0、P1 直接按 qus.json 分支写作，跳过 tech_plan.json。"),
+    chief: handoff("write", "跨章研判", "Chief-Writer", [bg, "tech_meta.json"], ["_chief_plan.json"], "组稿脚本", "标题、导读、章节顺序、综合研判与 NIO 价值在合成全文前确定。"),
+    assemble: handoff("write", "合成整稿", "assemble_v2.py", ["_chief_plan.json", "tech_report.md", docs, "_failures.md"], [draft, diagram], "润色员", "图表和失败记录按需处理。"),
+    direct: handoff("write", "P1 独立写作", "insight-writer · P1-Writer", [bg, qus, docs], [draft], "润色员", "仅路径 B。无需分章稿或总主笔计划。"),
+    diagram: handoff("write", "技术图渲染", "render_diagram.py", ["tech_report.md", draft], [diagram], "组稿与归档", "仅在稿件含有自绘图块时生成。"),
+    human: handoff("review", "全文轻润色", "Humanizer-Polisher", [draft, "SKILL.md", "polish.md"], ["_polish.json", "（修改建议 JSON）"], "补丁检查", "B 写修改建议文件。A 将建议直接传给脚本。"),
+    polish: handoff("review", "应用修改", "polish.py", [draft, "_polish.json"], ["_before_polish.md", draft, "_polish.json"], "静态检查", "保留原稿。A 成功后写入润色回执，B 读取已有的补丁文件。"),
+    lint: handoff("review", "静态检查", "insight-verifier · verify_lint.py", [draft, docs, article], ["lint-*.json", "（检查结果 JSON）"], "格式审稿人", "更新时才传旧报告。A 保存 lint-1.json 等文件，B 可直接传检查结果。"),
+    verify: handoff("review", "格式与图文审查", "Format-Reviewer", [draft, meta, "lint-*.json", "_polish.json"], ["format-*.json", draft], "复检或正式归档", "A 保存 format-1.json 等审查结果。B 要求核对润色文件，修补时更新草稿。"),
+    reuse: handoff("update", "查找已有材料", "reuse_assets.py · prepare", [bg, meta, qus, docs, article, sidecar, brief, slots], ["（历史材料与已采网址 JSON）", docs], "增量研究员", "升级时跳过重复背景检索，按需复制旧文献。"),
+    split: handoff("update", "按章拆分旧稿", "reuse_assets.py · split-base", [article], ["manifest.json", "overview.md", "S*.md", "tail.md"], "更新写手", "可选工具，按小节复用已有内容。"),
+    update: handoff("update", "局部修订", "Update-Writer", [article, bg, docs], [draft], "润色与审核", "P1 升至 P0 时改走 P0 分支写作，审核后沿用原文件名。"),
+    covered: handoff("update", "提取前篇范围", "reuse_assets.py · extract-covered", [article, sidecar], ["_prev_covered.json"], "续篇规划员", "已有完整 P0 且有重大进展时，另写续篇。"),
+    link: handoff("update", "前篇与续篇互链", "reuse_assets.py · link-followup", [article, sidecar], [article, sidecar, "（展示字段更新建议）"], "发布清单", "读取前后两篇，只给前篇顶部添加跳转，并刷新前篇元数据。"),
+    patch: handoff("update", "回填原简讯", "reuse_assets.py · patch-brief", [brief, slots, "（新专题事件编号）"], [brief, slots], "网站构建", "P2 升至 P0 或 P1 后，更新原条目等级与跳转位置。"),
+    archive: handoff("publish", "专题归档", "assemble_v2.py · write-meta / mark-updated", [draft, diagram, "（等级与事件编号）"], [article, sidecar, diagram], "队列核对与发布", "新稿写入元数据，原地修订时重算正文指纹。配图按需转存。"),
+    audit: handoff("publish", "核对完成情况", "batch_queue.py · verify-complete", [queue, plan, bg, article, sidecar, "_polish.json"], ["（完成情况 JSON）"], "编排器", "检查缺稿与元数据。润色记录缺失会产生警告。"),
+    combine: handoff("publish", "合并重点深析", "merge_featured_reports.py", [article], [article], "重点深析发布", "仅限指定深析且产生多篇子稿的情况。"),
+    publish: handoff("publish", "选择发布范围", "insight-publisher · publish_website.py", [brief, slots, article, sidecar, manifest], [manifest, metrics, featured], "网站构建", "按需合并展示字段。仅 full 可更新四卡，仅 featured 可更新轮播，single 均不改。"),
+    build: handoff("publish", "构建网页索引", "build.py", [brief, slots, article, sidecar, manifest, metrics, featured], ["reports.json", "reports.js", "daily_metrics.js", "featured_deep_dives.js"], "知识库与离线阅读", "从正式目录扫描报告，按已有首页数据生成离线镜像。"),
+    check: handoff("publish", "发布核对", "publish_website.py · build-and-verify", ["reports.json", "reports.js", metrics, featured, "daily_metrics.js", "featured_deep_dives.js"], ["（校验结果 JSON）"], "编排器", "核对目标文章、数据文件和镜像，按发布范围检查首页内容。"),
+    reader: handoff("publish", "知识库阅读与订阅", "app.js", ["reports.json", metrics, featured, "reports.js", "daily_metrics.js", "featured_deep_dives.js"], ["（阅读页）", "subscription_queue.json"], "读者与选题规划", "在线请求 JSON，离线读取 JS。只有导出订阅队列时才生成文件。"),
+  };
+  // Use the same interfaces for the diagram, walkthrough and searchable directory.
+  function step(col, row, tone, badge, title, summary, ids, network) {
+    const parts = ids.map(id => HANDOFFS[id]);
+    const collect = key => [...new Set(parts.flatMap(part => part[key]))].join(" · ");
+    return { col, row, tone, badge, title, summary, ids, network, hops: [],
+      input: collect("input"), output: collect("output"), scripts: collect("owner") };
   }
   const FLOWCHART_NODES = {
-    "fc-master": step(0, 0, "teal", "入口", "确定调研范围",
-      "周期任务按北京时间选取日报、周报或月报的入刊窗口。指定专题围绕一个问题研究，必引链接随任务传递。",
-      "时间范围或指定主题", "周期任务 / 单篇专题", "tech_insight_pipeline.py", "本地读取参数"),
-    "fc-planner": step(1, 0, "teal", "发现", "中英文检索",
-      "周期任务扫描六个赛道。专题从官方发布、生态落地、竞品与英文论文三个视角发现线索，最后只写一篇专题。",
-      "检索范围和关键词", "事件、来源与实质进展日期", "Planner", "中英文公开检索"),
-    "fc-queue": step(2, 0, "teal", "分流", "去重与定级",
-      "合并同一事件的多篇报道，按交付实质和蔚来相关性定级。已有核验结果可跨期复用。指定专题统一走深研路径。",
-      "事件和历史记录", "P0、P1、P2 或 Drop", "bot_v21.py · merge / rank", "本地规则与事件池"),
-    "fc-drop": step(3, 0, "amber", "Drop", "仅留网址指纹",
-      "无交付的签约、促销或无技术增量的消息到此结束。网址指纹用于后续识别重复线索。",
-      "已过滤的线索", "dropped.json", "URL 规范化与指纹记录", "不进入内容库或简讯"),
-    "fc-researcher": step(2, 1, "teal", "共同事实", "核验事件背景",
-      "回到原文核对时间、事实、单位与预测口径，必要时修正等级。待核验事件留在队列，已核实事件可以进入当期简讯。",
-      "原始消息与来源链接", "bg.md · bulletin.json", "Researcher", "查阅原文，保存来源和摘录"),
-    "fc-brief": step(3, 1, "green", "周期产物", "简讯先行",
-      "总主笔通读当期核实材料后写导语。一览列出等级、标题与核心变化，点击即可跳到原条目。日报尽量每条配一张原文图，专题发布后自动关联全文。",
-      "当期核实条目", "日报、周报或月报", "bot_v21.py · issue", "独立发布校验，不等待深研"),
-    "fc-questions": step(1, 1, "blue", "P0 / P1", "六问与技术拆分",
-      "围绕变化、机制、基线、车端价值、限制和验证方式提出六问，合并同义技术点。P1 选一至两项，P0 按实际原理数分工。",
-      "事件背景", "qus.json · branches.json", "Researcher / DeepResearcher", "先划研究范围，章节留给主笔"),
-    "fc-deep": step(0, 1, "blue", "分支研究", "逐项核实机制",
-      "每项核心技术有独立研究员。将工程资料、论文和实测对照到原文，检查每个技术分支是否有直接依据。",
-      "技术问题和检索分工", "sources/ · evidence.json", "DeepResearcher", "原文去重、编号，记录证据边界"),
-    "fc-writer": step(0, 2, "blue", "分支写作", "各写一篇技术稿",
-      "每个技术写手依据本分支证据独立成文，另附核心判断、机制、数字、限制、跨技术依赖和引用。其他分支失败时可保留已完成的文章。",
-      "背景与本项证据包", "tech_report.md · tech_index.json", "技术 Writer", "离线写作，校验引用范围"),
-    "fc-scenarios": step(1, 2, "green", "P1 · 前沿探索", "推演座舱新场景",
-      "从一到两项关键技术出发，区分已知用途与应用假设。明确谁在什么条件下受益，列出失效情形、验证基线和可观察指标。",
-      "技术索引和证据包", "scenarios.json", "场景分析", "逐项注明依据与限制"),
-    "fc-prewrite": step(0, 3, "blue", "P0 / P1", "主笔规划全篇",
-      "P0 先将操作与反馈追溯到模块决策、延迟、降级与工程取舍，P1 带入场景分析。主笔在全部技术稿就绪后规划主线、章节、精读清单与篇幅。",
-      "背景与技术索引、experience.json 或 scenarios.json", "pre_write.json", "总 Writer · Pre-write", "检查章节预算与技术映射"),
-    "fc-author": step(1, 3, "blue", "主笔创作", "独立写出整稿",
-      "P0 深入解释关键模块如何决定实际体验。P1 用几句话交代事件，讲清技术增量和适用场景。单项技术在原稿上编辑，多项技术按共同问题重写。",
-      "写作计划与选定研究文章", "_review/report.md", "总 Writer", "离线创作，脚本不拼接正文"),
-    "fc-polish": step(2, 3, "blue", "成文之后", "统稿与轻润色",
-      "通读全文后拟定标题、导读、DC 洞察 BOT 研判与 NIO 座舱建议。再做轻量润色，保护数字、图注和引用。",
-      "完整专题正文", "统稿与润色后的待审稿", "synthesize.py · polish.py", "单轮正文改动上限 8%"),
-    "fc-verifier": step(3, 3, "teal", "双审", "静态检查与双审",
-      "通用审稿人与领域专家独立审查。事实、原理、工程、体验、场景和 NIO 价值六项权重依次为 P0 的 15 / 25 / 20 / 20 / 5 / 15 和 P1 的 15 / 25 / 10 / 5 / 25 / 20。事实与必查项必须通过。",
-      "待审稿与原始证据", "双审结论及问题位置", "verify_lint.py · dual_review.py", "独立审稿，不直接改正文"),
-    "fc-repair": step(2, 2, "amber", "未通过", "定点返修或补搜",
-      "主笔按原句定位修改。若证据不足，只补对应技术分支。每个事件最多定向补搜一次，无新增或仍未通过时保留待审稿。",
-      "审稿意见与证据缺口", "局部修订后重新统稿、双审", "总 Writer / 分支研究员", "仅补搜环节查阅外部资料"),
-    "fc-publisher": step(3, 2, "green", "P0 / P1", "单篇归档与发布",
-      "双审通过后，每个事件交付一篇带等级的专题。简讯可在专题发布后链接到全文。开启发布时在隔离目录构建并检查两种屏宽，校验失败则保留旧站。常规单篇不改四卡或轮播。",
-      "双审通过的专题", "一篇正式报告", "release_v21.py", "可关闭网站发布，仅本地归档"),
+    "fc-master": step(0,0,"teal","入口","确定任务范围",
+      "周期任务指定日期和检索窗口。单独主题可附必读链接。升级旧稿时先查可复用的原文。",["master","runner"],"选择周期、专题或更新任务"),
+    "fc-planner": step(1,0,"teal","Planner","发现线索",
+      "周期检索默认扫描六个赛道，允许零条结果。专题从官方发布、生态落地与同类路线三个方向查找线索。",["scan","trim"],"中英文检索"),
+    "fc-queue": step(2,0,"teal","规划与队列","合并事件与定级",
+      "同一事件合并来源，分配事件编号。日报规划初选最多一条 P0，研究员可凭一手原文调级。",["merge","queue"],"按事件记录进度"),
+    "fc-drop": step(3,0,"amber","Drop","记录噪音指纹",
+      "已确认的噪音不进入简讯和专题。来源不完整时保留核实机会。",["drop"],"复用网址与标题指纹"),
+    "fc-researcher": step(2,1,"teal","Researcher","核实背景与调级",
+      "核对日期、数据和实际交付。已核实的 P0 至 P2 都可进入简讯，只有 P0、P1 继续回答六个技术问题。",["lookup","fresh","fetch","research"],"查重与原文采集"),
+    "fc-brief": step(3,1,"green","第一阶段 · 周期","发布周期简讯",
+      "当批背景处理结束后，用有效条目生成导语和分类一览。简讯先为专题留出跳转位置，四卡有足够数据才更新。",["lead","brief","publish","build","check"],"周期发布 · full"),
+    "fc-deep": step(1,1,"blue","DeepResearcher","补充技术证据",
+      "P0 沿技术分支查原理与工程代价。路径 B 的 P1 由一位研究员补采一轮，路径 A 的 P1 最多拆成两个分支。",["deep"],"查论文、开发文档、代码与实测"),
+    "fc-docs": step(0,1,"blue","文献整理","去重与统一编号",
+      "按网址合并重复原文，在同一事件内顺序编号。大纲规划员和写手可以按编号调取原文或插图。",["docs","read"],"文献索引直接返回"),
+    "fc-outline": step(0,2,"blue","路径 B · P0","看完资料再分章",
+      "根据文献索引合并缺少依据的分支，列明每章负责的问题、应避免重复的主题和可用文献。",["outline"],"2–4 个技术方向"),
+    "fc-writer": step(1,2,"blue","Tech-Writer","分支独立写作",
+      "每位写手交出正文和一份短摘要。路径 B 按大纲分章，路径 A 直接沿用研究分支。",["writer"],"正文与摘要分开传递"),
+    "fc-chief": step(2,2,"blue","Chief-Writer","总主笔综合研判",
+      "总主笔根据背景和分支摘要撰写标题、导读、体验分析与 NIO 建议，并安排章节顺序。此时整稿尚未合成。",["chief"],"只读背景和分支摘要"),
+    "fc-assemble": step(3,2,"blue","组稿脚本","合成完整初稿",
+      "按总主笔的顺序放入分支正文，合并图片、图表和参考来源。首次形成可通读的专题。",["assemble"],"本地组稿"),
+    "fc-direct": step(0,3,"blue","路径 B · P1","单写手成稿",
+      "写手直接对照背景、六问和原文，讲清技术增量、适用场景与验证方法。",["direct"],"跳过分支稿与总主笔计划"),
+    "fc-polish": step(1,3,"blue","Humanizer-Polisher","通读与轻润色",
+      "润色员提出短句修改，脚本核对原文并保护数字、引用、表格和图链。",["human","polish"],"保留修改前版本"),
+    "fc-verifier": step(2,3,"teal","Format-Reviewer","静态检查与审稿",
+      "检查引用编号、图片、导读与排版。发现局部问题可提交修改并复检。这里没有独立的专家事实复审。",["lint","verify"],"图文与格式检查"),
+    "fc-publisher": step(3,3,"green","第二阶段 · 专题","归档与网页关联",
+      "专题和元数据归档后，网站重建索引，按事件编号接通简讯中的「阅读全文」。普通专题不更新四卡或轮播。",["archive","audit","publish","build","check"],"专题发布 · single"),
   };
 
-  // Keep edges explicit so selection, next-hop buttons and path playback stay consistent.
   const ROUTE_EDGES = [
     ["master","planner","M284 74H326","开始检索"],
     ["planner","queue","M578 74H620","合并线索"],
-    ["queue","drop","M872 74H914","无实质交付"],
-    ["queue","researcher","M747 116V179","保留事件或指定专题"],
-    ["researcher","brief","M872 223H914","周期任务 · P0 至 P2"],
-    ["researcher","questions","M622 223H580","P0、P1 或指定专题"],
-    ["questions","deep","M328 223H286","按技术原理分工"],
-    ["deep","writer","M159 265V328","证据通过检查"],
-    ["writer","scenarios","M284 372H326","P1 · 技术向场景迁移"],
-    ["scenarios","prewrite","M453 414V447H224V477","P1 · 规划探索文章"],
-    ["writer","prewrite","M159 414V477","P0 或指定专题 · 深入追溯体验"],
-    ["prewrite","author","M284 521H326","精读后独立成文"],
-    ["author","polish","M578 521H620","通读全文"],
-    ["polish","verifier","M872 521H914","送交双审"],
-    ["verifier","publisher","M1041 479V416","双审通过"],
-    ["verifier","repair","M970 479V447H822V416","退回处理"],
-    ["repair","polish","M690 414V477","返修后复核"],
+    ["queue","drop","M872 74H914","确认噪音"],
+    ["queue","researcher","M747 116V179","保留的事件"],
+    ["researcher","brief","M872 223H914","周期 · P0 至 P2"],
+    ["researcher","deep","M622 223H580","P0 或 P1"],
+    ["deep","docs","M328 223H286","原文已采集"],
+    ["docs","outline","M159 265V328","B · P0 规划章节"],
+    ["docs","writer","M248 265V296H453V328","A · P0 和 P1"],
+    ["docs","direct","M34 223H12V521H32","B · P1 直接写作"],
+    ["outline","writer","M284 372H326","章节与来源已分配"],
+    ["writer","chief","M578 372H620","全部分支完成"],
+    ["chief","assemble","M872 372H914","按计划引入正文"],
+    ["assemble","polish","M1041 414V446H453V477","完整草稿"],
+    ["direct","polish","M284 521H326","完整草稿"],
+    ["polish","verifier","M578 521H620","提交审查"],
+    ["verifier","verifier","M697 563V590H797V565","修补后复检"],
+    ["verifier","publisher","M872 521H914","审查通过"],
   ];
   const edgeId = (a,b) => "e-" + a + "-" + b;
   ROUTE_EDGES.forEach(([from,to,,label]) => {
@@ -139,24 +182,27 @@
 
   const discovery = ["master","planner","queue"];
   const background = [...discovery,"researcher"];
-  const technical = [...background,"questions","deep","writer"];
-  const editorial = ["prewrite","author","polish","verifier","publisher"];
-  const longForm = [...technical,...editorial];
+  const technical = [...background,"deep","docs"];
+  const editorial = ["polish","verifier","publisher"];
+  const branches = ["writer","chief","assemble",...editorial];
+  const longForm = [...technical,"outline",...branches];
   function route(desc, steps, tone = "cobalt") {
     const traceOrder = steps.map(k => "fc-" + k);
     return { desc, traceOrder, nodes: traceOrder, tone,
       edges: steps.slice(1).map((k,i) => edgeId(steps[i],k)) };
   }
   const FLOWCHART_SCENARIOS = {
-    all: { desc:"全景展示各条分支，播放时沿 P0 专题路径演示。", traceOrder:longForm.map(k=>"fc-"+k) },
-    brief: route("P0、P1、P2 核实后都可入刊，深研独立进行。",[...background,"brief"],"green"),
-    P0: route("从用户感受到的变化，追溯技术原理、模块协作与工程代价。",longForm),
-    P1: route("简述事件，解释技术增量，探索座舱应用并提出 NIO 验证方案。",[...technical,"scenarios",...editorial],"green"),
-    P2: route("核实背景后进入简讯，研究到此结束。",[...background,"brief"],"green"),
-    Drop: route("不入内容库，仅记录网址指纹。",[...discovery,"drop"],"amber"),
-    single: route("指定专题经三个视角检索，按 P0 深研，只交付一篇专题。",longForm),
-    review: route("示例演示返修通过的路径。仍未通过时保留待审稿。",["verifier","repair","polish","verifier","publisher"],"amber"),
+    all: { desc:"实线表示处理顺序，虚线表示复检。播放默认演示路径 B 的 P0。", traceOrder:longForm.map(k=>"fc-"+k) },
+    brief: route("背景处理结束后先发简讯，专题可同时研究。",[...background,"brief"],"green"),
+    P0: route("路径 B · 先查原文再划分章节，各章写完后由总主笔综合研判。",longForm),
+    P1: route("路径 B · 一轮补采后由一位写手直接成稿。",[...technical,"direct",...editorial],"green"),
+    python: route("路径 A · P0、P1 都按原研究分支写作，再由总主笔和脚本组稿。",[...technical,...branches]),
+    P2: route("核实后只进简讯，保留日后升级的位置。",[...background,"brief"],"green"),
+    Drop: route("已确认的噪音仅记指纹。",[...discovery,"drop"],"amber"),
+    single: route("指定主题从三个视角检索，跳过周期简讯。图示为路径 B 的 P0 专题。",longForm),
+    review: route("示例演示局部修补后再次检查，未满足要求的稿件留待复核。",["verifier","verifier","publisher"],"amber"),
   };
+
 
   function drawRouteMap() {
     const map = document.getElementById("bi-route-map");
@@ -164,7 +210,7 @@
     const palette = {teal:["#00777b","#edfbfa"], blue:["#205caa","#f1f6ff"],
                      green:["#137343","#eefbf2"], amber:["#a34f12","#fff6e9"]};
     const lines = ROUTE_EDGES.map(([a,b,d]) =>
-      `<path id="${edgeId(a,b)}" d="${d}" class="bi-fc-edge${b==="repair"||a==="repair"?" bi-fc-edge--dashed":""}" marker-end="url(#fc-arr)"/>`);
+      `<path id="${edgeId(a,b)}" d="${d}" class="bi-fc-edge${a===b?" bi-fc-edge--dashed":""}" marker-end="url(#fc-arr)"/>`);
     const tiles = Object.entries(FLOWCHART_NODES).map(([id,n]) => {
       const [ink,bg] = palette[n.tone];
       return `<g class="bi-fc-node" data-fc-node="${id}" transform="translate(${34+n.col*294} ${32+n.row*149})"
@@ -177,13 +223,36 @@
     map.innerHTML = [...lines,...tiles].join("");
   }
 
+  // Keep transient files visible in the detailed rows, not as prerequisites of the whole step.
+  Object.assign(FLOWCHART_NODES["fc-master"], {input:"SKILL.md · 日期、窗口或主题",output:"任务参数与文件路径",scripts:"dc-insight-workflow · tech_insight_pipeline.py（A）"});
+  Object.assign(FLOWCHART_NODES["fc-researcher"], {input:"当前事件 · recommended_sources.json · priority_rules.json · 原文 .md",output:[bg,meta,docs,qus+"（仅 P0、P1）"].join(" · ")});
+  Object.assign(FLOWCHART_NODES["fc-planner"], {input:HANDOFFS.scan.input.join(" · "),output:trackFiles.join(" 或 ")});
+  Object.assign(FLOWCHART_NODES["fc-queue"], {input:"扫描结果 JSON · "+dropped+" · "+watch,output:[plan,queue].join(" · ")});
+  Object.assign(FLOWCHART_NODES["fc-brief"], {input:[bg,meta].join(" · "), scripts:"BriefLead · brief_builder.py · insight-publisher", output:[brief,slots,"reports.json","reports.js"].join(" · ")});
+  Object.assign(FLOWCHART_NODES["fc-polish"], {input:"draft_report.md · polish.md · SKILL.md"});
+  Object.assign(FLOWCHART_NODES["fc-verifier"], {input:"draft_report.md · Doc-*.md · bg_meta.json",output:"审查结果 · 修订时更新 draft_report.md"});
+  Object.assign(FLOWCHART_NODES["fc-publisher"], {input:draft+" · "+manifest, scripts:"assemble_v2.py · batch_queue.py · publish_website.py · build.py",output:[article,sidecar,"reports.json","reports.js"].join(" · ")});
   const PRIO_PROFILES = {
     P0: {label:"P0",caseName:"简讯与深度技术剖析", note:"从座舱响应变化追溯架构、时序与故障恢复。"},
     P1: {label:"P1",caseName:"简讯与前沿技术探索", note:"标准有新要求，解释测量原理及 NIO 可验证的座舱场景。"},
     P2: {label:"P2",caseName:"仅周期简讯", note:"确认装机量、统计时段与来源，区分实际值和预测。"},
-    Drop: {label:"Drop",caseName:"仅网址指纹", note:"只有合作意向，未提供可检查的技术交付物。"},
+    Drop: {label:"Drop",caseName:"保留噪音指纹", note:"只有合作意向，未提供可检查的技术交付物。"},
   };
-  const pipelineStages = () => FLOWCHART_SCENARIOS[activePrio].traceOrder.map(id => FLOWCHART_NODES[id]);
+  function scenarioStep(id, scenario) {
+    const node = FLOWCHART_NODES[id];
+    if (id === "fc-researcher" && scenario === "P2") {
+      return { ...node, title: "核实简讯背景", output: [bg,meta,docs].join(" · "),
+        summary: "核实事件时间、来源与数据后写入简讯底稿。P2 到此完成，不生成六问或独立专题。" };
+    }
+    if (id === "fc-writer" && scenario === "python") {
+      return { ...node, input: [qus,docs].join(" · ") };
+    }
+    if (id === "fc-planner" && scenario !== "all") {
+      return { ...node, output: scenario === "single" ? trackFiles[2] : trackFiles[scenario === "python" ? 1 : 0] };
+    }
+    return node;
+  }
+  const pipelineStages = () => FLOWCHART_SCENARIOS[activePrio].traceOrder.map(id => scenarioStep(id, activePrio));
 
   const LADDER_RUNGS = [
     { id: "l0_local", code: "L0-local", label: "fetch_to_md.py + defuddle / trafilatura 本地直抓去噪直落盘" },
@@ -226,124 +295,220 @@
   };
 
   /* ------------------------------------------------------------------------
-     4. LAB B: BOUNDED STATE MACHINES (VERIFIER & PRE-WRITER GATE)
+     4. LAB B: BOUNDED STATE MACHINES (FORMAT REVIEW & SOURCE CHECKS)
      ------------------------------------------------------------------------ */
   function state(id, label, path, tone, badge, desc, payload) {
     return { id, label, pathId: "sm-path-"+path, tone, badge, desc, payload };
   }
   const STATE_MACHINES = {
     verifier: {
-      title: "专题终审 · 同一稿件独立双审",
-      guards: ["静态校验", "通用审稿", "领域专家", "最多一次定向补搜"],
+      title: "专题审查 · 静态检查与一位格式审稿人",
+      labels: ["待审稿","归档专题","定点修改","重新检查","保留草稿"],
+      guards: ["导读与层级","引用编号","图链与表格","有限复检"],
       states: [
-        state("PASS","通过","pass","green","获批","静态检查通过，两位审稿人均认可文章。核对文件指纹后进入归档与发布。","PASS"),
-        state("PASS_WITH_GAPS","带说明通过","pass","green","明确边界","未披露的内容已经注明，现有证据足以支撑核心判断。把限制保留在文中。","PASS_WITH_GAPS"),
-        state("REWRITE_ONLY","定点返修","rewrite","amber","定位原句","证据充足但表述、图示或逻辑有误。总主笔按问题位置修订，重新统稿、润色并送双审。","REWRITE_ONLY"),
-        state("NEED_MORE_RESEARCH","补充证据","research","amber","限定一个分支","只向有证据缺口的技术分支补搜。有新增时更新相关技术稿、修订整稿并复核。若预算耗尽或没有新证据，保留待审稿。","NEED_MORE_RESEARCH"),
+        state("PASS","通过","pass","green","交付正文与元数据","审稿人核对导读、图文与排版，脚本检查格式和引用。正式稿与同名元数据交给发布器。","*_report.md · *_report.meta.json"),
+        state("edit","定点修改","rewrite","amber","局部修补","遇到重复图片、图注位置或标签问题，审稿人提出可定位的短补丁。","draft_report.md · format-1.json（A）"),
+        state("recheck","复检","research","amber","再跑静态检查","脚本应用补丁后重新检查修改稿。路径 A 最多进行两轮格式审查。","lint-1-post.json（A，应用修改后）"),
+        state("hold","暂缓归档","reject","red","留待核对","检查仍未通过时保留草稿与问题记录。已核实的简讯条目可以单独展示。","draft_report.md"),
       ],
     },
     pre_gate: {
-      title: "技术分支 · 证据检查示例",
-      guards: ["核对原文", "检查适用范围", "同类参照不能单独作证"],
+      title: "文献检查 · 数量、来源与正文长度",
+      labels: ["原文检查","供写手使用","合并重复来源","定向补搜","缺少原文"],
+      guards: ["网址去重","事件内编号","检查来源分布"],
       states: [
-        state("direct","有直接证据","pass","green","进入写作","原句和来源吻合，证据包里有适用于该技术的直接依据。写手据此独立成文。","evidence.json → tech_report.md"),
-        state("reuse","已有成果","rewrite","amber","复用文章","任务、证据包和文章内容都与上次的记录一致，直接复用该技术稿及事实索引。","tech_index.json · signature"),
-        state("gap","只有同类参照","research","amber","定向补搜","同类论文可以解释可能的机制，无法证明目标产品的实际实现。只追查缺少的依据。","followup.json"),
-        state("pending","证据仍不足","reject","red","暂停深稿","原文不符、补搜没有新证据或仍缺直接依据时，将研究标为待处理。已核实的事件可照常进入简讯。","research = pending"),
+        state("direct","有可用原文","pass","green","按编号读取","按同一事件统一编号，写手按需读原文和配图。文献数量与域名分布无法单独证明结论可靠。","Doc-*.md"),
+        state("reuse","重复来源","rewrite","amber","保留较完整版本","相同网址的原文合并后再编号。章节可以共享同一篇资料。","check_docs.py"),
+        state("gap","文献偏少","research","amber","仅 P0","P0 单个分支不足两篇时可补搜一轮。P1 只做一轮补采。","qus.json · Doc-*.md"),
+        state("pending","零篇原文","reject","red","停止深稿","路径 A 在全事件有效文献数为零时停止深稿。篇数偏少、来源单一等信号仍需写手判断。","FAILED_NO_DOCS"),
       ],
     },
   };
 
   const CONTEXT_MODES = {
-    filebus: {badge:"按技术分支", rows:[
-      ["读背景","bg.md","确认本次交付和产品范围。"],
-      ["读证据","evidence.json","核对机制、原文、适用范围和未知项。"],
-      ["交付文章与索引","tech_report.md · tech_index.json","说明工程取舍，把关键结论和依赖关系交给总主笔。"],
-    ],summary:"每项技术独立写作，写手不需要把其他分支的原文全部读入同一会话。"},
-    chief: {badge:"按全文主线", rows:[
-      ["先看全局","bg.md · facts.json","对照技术判断和证据，P0 梳理体验链路，P1 推演应用场景。"],
-      ["规划章节","pre_write.json","给每章分配字数，决定哪些文章需要精读。"],
-      ["独立创作","_review/report.md","取舍、重写并通读全文，再完成标题、导读、研判和建议。"],
-    ],summary:"一项技术可以服务多章，多项技术也可以放在同一章。主笔按读者需要决定详略。"},
+    filebus: {badge:"B · P0", rows:[
+      ["确定范围","tech_plan.json","只处理分给本章的问题，明确哪些部分由其他章节解释。"],
+      ["按编号读原文","Doc-*.md","核对关键数字、基线、适用条件和图注。"],
+      ["分开交付","tech_report.md · tech_meta.json","正文交给组稿脚本，摘要和关键判断交给总主笔。"],
+    ],summary:"例如语音交互和端云调度都涉及断网回退，可指定一章解释机制，另一章只说明对体验的影响。"},
+    chief: {badge:"分支组稿", rows:[
+      ["读背景","bg.md","定位事件和产品范围。"],
+      ["跨章比较","tech_meta.json","根据各章摘要梳理体验差异与工程取舍。"],
+      ["交付组稿计划","_chief_plan.json","给出标题、导读、章节顺序、研判和 NIO 建议。"],
+    ],summary:"总主笔不读各章全文。脚本随后引入 tech_report.md 生成整稿，润色员才看到完整文章。"},
+    direct: {badge:"B · P1", rows:[
+      ["定位变化","bg.md · qus.json","先看背景和六问，找出有哪些新技术值得解释。"],
+      ["批量读原文","Doc-*.md","结合技术原文与实测，区分已有能力和应用设想。"],
+      ["直接成稿","draft_report.md","独立完成标题、正文、应用判断与验证建议。"],
+    ],summary:"这条路线省去分支写手与总主笔之间的交接，成稿后仍进入润色和格式审查。"},
   };
 
   const RUNTIMES = {
-    local_llm: {entry:"local_qwen_runner.py", badge:"本地模型",
-      desc:"通过兼容 OpenAI 的接口调用模型。工具输出按需分页，优先保留任务要求和最近一轮完整的工具结果。",
+    python: {entry:"tech_insight_pipeline.py", badge:"路径 A",
+      desc:"具备原生工作流入口的宿主运行 Python 编排器。事件核验后可提前启动深研，写手和审稿人共用离线池。简讯导语和网页发布单独调度。",
       specs:[
-        {k:"模型并发",v:"默认 4 路，上限 4 路"},{k:"上下文计量",v:"本地分词器或字节估算"},
-        {k:"用量记录",v:"优先使用接口返回的 usage"},{k:"独立技术写手",v:"只读资料，限定输出文件"},
+        {k:"联网池默认",v:"4 个任务"},{k:"离线池默认",v:"2 个任务"},
+        {k:"P0 / P1",v:"按研究分支写作并组稿"},{k:"发布协调",v:"同一次运行内互斥写入"},
       ]},
-    antigravity: {entry:"tech_insight_pipeline.py",badge:"宿主调度",
-      desc:"有原生工作流能力的宿主直接执行入口。其他宿主通过文件收发任务与回执。两种方式共用分级、调度、双审和发布规则。",
+    host: {entry:"dc-insight-workflow",badge:"路径 B",
+      desc:"宿主逐步派发短会话，由主会话记录进度。支持后台任务时按空位补派。历史稿升级或续篇先复用已有材料。",
       specs:[
-        {k:"分级策略",v:"bot_v22.py"},{k:"文件调度",v:"dispatch_v21.py"},
-        {k:"事件状态",v:"state.json"},{k:"阶段记录",v:"performance.jsonl"},
+        {k:"联网 / 离线",v:"最多 4 / 2 个任务"},{k:"领单与续跑",v:"_batch_state.json"},
+        {k:"P0",v:"补采后分章，再组稿"},{k:"P1",v:"单轮补采，单写手成稿"},
       ]},
   };
 
   const SCRIPT_INDEX = [
-    ["tech_insight_pipeline.py","plan","入口","解析任务，选择工作流版本，保留手动深析入口。"],
-    ["dispatch_v21.py","plan","调度","向独立代理派发任务并校验返回的结构化结果。"],
-    ["bot_v22.py","queue","分级","按 P0 与 P1 分配研究问题、文章结构和终审权重。"],
-    ["bot_v21.py","queue","事件池","合并事件、核实背景、分支调研，分开记录简讯、深研与发布进度。"],
-    ["local_qwen_runner.py","queue","本地模型","限制模型并发，记录用量并控制上下文。"],
-    ["fetch_to_md.py","fetch","原文","抓取、去噪并保存原文，供研究员核对证据。"],
-    ["render_diagram.py","write","图表","按结构化规格生成可复查的 SVG 技术图。"],
-    ["synthesize.py","write","统稿","将通读后拟定的标题、导读和研判放入成稿。"],
-    ["polish.py","write","润色","检查修改范围，保护引用、数字和导读。"],
-    ["verify_lint.py","write","静态检查","检查引用、图表、层级与格式问题。"],
-    ["dual_review.py","write","双审","核对专家引用、稿件指纹，合并两份审稿结论。"],
-    ["release_v21.py","publish","发布","隔离构建，仅提交获准变动的文件，写入异常时回滚。"],
-    ["publish_website.py","publish","校验","校验数据接口、跳转目标和离线镜像。"],
-    ["preview_v21.cjs","publish","页面","检查桌面与窄屏的阅读页面。"],
-    ["build.py","publish","索引","生成网站报告索引和离线 JS 文件。"],
+    ["local_qwen_runner.py","plan","运行","用本地模型运行 Python 编排器，管理会话并发和日志。"],
+    ["tech_insight_pipeline.py","plan","编排","处理周期、专题和指定深析请求。"],
+    ["trim_search.py","plan","裁剪","压缩过长的搜索结果，保留标题、链接和短摘要。"],
+    ["merge_plan.py","plan","定级","合并重复报道并分配事件编号。"],
+    ["drop_filter.py","plan","过滤","记录已确认噪音的网址和标题指纹。"],
+    ["batch_queue.py","queue","队列","管理领单、进度、待跟进条目与完成情况。"],
+    ["local_dedup.py","queue","查重","匹配旧报告与更新窗口。"],
+    ["reuse_assets.py","queue","复用","提取旧稿范围、回填简讯、链接前篇与续篇。"],
+    ["fetch_to_md.py","fetch","采集","提取公开原文并保存为 Markdown。"],
+    ["check_docs.py","fetch","编号","按网址去重、编号并报告来源是否充足。"],
+    ["parse_docs.py","fetch","读取","提供文献索引、原文摘录和插图。"],
+    ["brief_builder.py","write","简讯","按板块整理条目，预留专题链接。"],
+    ["assemble_v2.py","write","组稿","按总主笔计划合成全文，支持写入和更新元数据。"],
+    ["render_diagram.py","write","配图","将结构化图块转换为 SVG。"],
+    ["polish.py","write","润色","限制修改范围，保护引文、数字、图链和表格。"],
+    ["verify_lint.py","write","检查","检查格式、引用、图表与章节重复等问题。"],
+    ["merge_featured_reports.py","publish","深析","按指定主题合并多篇重点深析子稿。"],
+    ["publish_website.py","publish","发布","核对发布范围、展示字段、目标稿件和网站数据。"],
+    ["build.py","publish","构建","生成报告索引与离线 JS 镜像。"],
   ].map(([name,phase,tag,desc]) => ({name,phase,tag,desc}));
+
+  let activeGroup = "all";
+  let selectedModules = null;
+
+  function fileTags(items) {
+    return items.map(value => value.startsWith("（")
+      ? '<span class="bi-message">' + escapeHtml(value) + '</span>'
+      : '<code>' + escapeHtml(value) + '</code>').join(" ");
+  }
+
+  function renderFiles() {
+    const input = document.getElementById("bi-files-query");
+    const body = document.getElementById("bi-files-rows");
+    const query = input.value.trim().toLowerCase().slice(0, 180);
+    const matches = value => {
+      const label = value.toLowerCase();
+      if (label.includes(query)) return true;
+      // A real filename such as Doc-01_test.md should also find the Doc-*.md entry.
+      if (!query.includes(".") || !/[<*]/.test(label)) return false;
+      const pattern = label.replace(/\./g, "\\.").replace(/<[^>]+>/g, "[^/]+").replace(/\*/g, ".*");
+      return new RegExp("^" + pattern + "$").test(query);
+    };
+    const rows = Object.entries(HANDOFFS).filter(([id, row]) =>
+      (!selectedModules || selectedModules.includes(id)) &&
+      (activeGroup === "all" || row.group === activeGroup) &&
+      [row.label,row.owner,row.next,...row.input,...row.output].some(matches));
+    document.querySelectorAll("[data-files-group]").forEach(btn => {
+      const selected = !selectedModules && btn.dataset.filesGroup === activeGroup;
+      btn.classList.toggle("is-active", selected);
+      btn.setAttribute("aria-pressed",String(selected));
+    });
+    const total = Object.keys(HANDOFFS).length;
+    document.getElementById("bi-files-count").textContent =
+      (selectedModules ? "当前节点 · " : "") + rows.length + " / " + total + " 个交接环节";
+    body.innerHTML = rows.map(([id, r]) => `
+      <tr data-module="${id}">
+        <th scope="row"><strong>${escapeHtml(r.label)}</strong><span>${escapeHtml(r.owner)}</span></th>
+        <td data-label="输入">${fileTags(r.input)}</td>
+        <td data-label="输出">${fileTags(r.output)}</td>
+        <td data-label="交给"><strong>${escapeHtml(r.next)}</strong><span>${escapeHtml(r.note)}</span></td>
+      </tr>`).join("") || '<tr><td colspan="4" class="bi-files-empty">没有匹配的模块。可清空搜索或切换阶段。</td></tr>';
+  }
+
+  function openFiles(ids = null) {
+    stopFlowTrace();
+    activeArchView = "files";
+    selectedModules = ids;
+    activeGroup = "all";
+    document.getElementById("bi-files-query").value = "";
+    renderArchViewMode();
+    renderFiles();
+    document.getElementById("bi-arch").scrollIntoView({block:"start"});
+    document.getElementById("bi-files-title").focus({preventScroll:true});
+  }
+
+  function bindFiles() {
+    const filters = document.getElementById("bi-files-filter");
+    filters.innerHTML = Object.entries({all:"全部", ...fileGroups}).map(([key,text]) =>
+      `<button type="button" class="bi-filter-btn" data-files-group="${key}">${text}</button>`).join("");
+    filters.addEventListener("click", e => {
+      const btn = e.target.closest("[data-files-group]");
+      if (!btn) return;
+      activeGroup = btn.dataset.filesGroup;
+      selectedModules = null;
+      renderFiles();
+    });
+    const input = document.getElementById("bi-files-query");
+    input.addEventListener("input", () => {
+      selectedModules = null;
+      renderFiles();
+    });
+    document.getElementById("bi-files-reset").addEventListener("click", () => {
+      input.value = "";
+      activeGroup = "all";
+      selectedModules = null;
+      renderFiles();
+      input.focus({preventScroll:true});
+    });
+    document.getElementById("bi-release-files").addEventListener("click", () => openFiles());
+    document.getElementById("bi-fc-inspector").addEventListener("click", e => {
+      if (e.target.closest("[data-open-files]")) openFiles(FLOWCHART_NODES[activeFcNode].ids);
+    });
+    renderFiles();
+  }
+
 
   const TRACKS_RADAR = [
     {
-        "id": "auto_show",
-        "name": "车展与大型峰会",
-        "query": "{ym} 汽车 车展 智能座舱 盘点",
-        "english": "{ym} auto show digital cockpit infotainment announcements",
-        "focus": "A级车展、CES/MWC及生态大会中的座舱新发布"
+      "id": "auto_show",
+      "name": "车展与大型峰会",
+      "query": "{date_window} 车展 生态大会 科技日 峰会 智能座舱 发布",
+      "english": "{date_window} auto show summit tech day digital cockpit announcement",
+      "focus": "A级车展、CES/MWC及厂商生态大会/科技日中的座舱新发布（常规OTA请留给oem_launch）"
     },
     {
-        "id": "oem_launch",
-        "name": "友商新车与科技日发布",
-        "query": "{ym} 车企 发布会 AI座舱 新车",
-        "english": "{ym} automaker new vehicle in-car AI assistant infotainment launch",
-        "focus": "主流车企新车发布、科技日及座舱OS重大迭代"
+      "id": "oem_launch",
+      "name": "友商新车与科技日发布",
+      "query": "{date_window} 智能座舱 OTA 升级 发布 华为 小米 理想 小鹏 极氪 比亚迪 吉利",
+      "english": "{date_window} automaker OTA smart cockpit update Tesla Xiaomi Huawei Xpeng Li Auto",
+      "focus": "主流车企新车发布、科技日及座舱OS/OTA迭代（含常规OTA供P2简讯归档）"
     },
     {
-        "id": "cockpit_tech",
-        "name": "座舱芯片与端侧大模型",
-        "query": "{ym} 座舱芯片 端侧大模型 AI Agent",
-        "english": "{ym} automotive cockpit SoC on-device AI technical report",
-        "focus": "8397/8797/天玑等座舱SoC、车载Agent、主动感知及创新硬件"
+      "id": "cockpit_tech",
+      "name": "座舱芯片与端侧大模型",
+      "query": "{date_window} 座舱芯片 SoC 端侧大模型 车载AI Agent 操作系统 发布",
+      "english": "{date_window} automotive cockpit SoC on-device LLM voice agent release",
+      "focus": "8397/8797/天玑/地平线等座舱SoC、车载Agent、全双工语音、主动感知及创新硬件"
     },
     {
-        "id": "frontier_ai",
-        "name": "跨界大模型与OS Agent",
-        "query": "{ym} 大模型 发布 多模态 端侧 Agent",
-        "english": "{ym} on-device multimodal agent model release research paper",
-        "focus": "可迁移至智能座舱的端侧MoE、多模态语音及系统级Agent"
+      "id": "frontier_ai",
+      "name": "跨界大模型与OS Agent",
+      "query": "{date_window} OpenAI Google Anthropic Meta 字节 阿里 大模型 发布 语音 Agent",
+      "english": "{date_window} AI model release voice duplex multimodal agent OpenAI Google Anthropic Meta",
+      "focus": "可迁移至智能座舱的端侧MoE、全双工多模态语音及系统级Agent（优先追官方一手发布，勿只停在聚合页截断摘要）"
     },
     {
-        "id": "policy_standard",
-        "name": "汽车AI法规与行业标准",
-        "query": "{ym} 智能网联汽车 标准 法规 座舱",
-        "english": "{ym} automotive in-vehicle AI regulations standards",
-        "focus": "隐私合规、测评体系与准入标准动态"
+      "id": "policy_standard",
+      "name": "汽车AI法规与行业标准",
+      "query": "{date_window} 智能网联汽车 国家标准 法规 座舱 语音 数据安全 工信部",
+      "english": "{date_window} automotive in-vehicle AI regulation standard safety",
+      "focus": "车端AI隐私合规、语音交互安全国标、测评体系与准入标准动态"
     },
     {
-        "id": "supply_chain",
-        "name": "Tier1与生态合作动态",
-        "query": "{ym} 智能座舱 Tier1 生态 合作 定点",
-        "english": "{ym} automotive Tier 1 digital cockpit partnership design win",
-        "focus": "芯片/座舱OS/服务生态定点与战略合作"
+      "id": "supply_chain",
+      "name": "Tier1与生态合作动态",
+      "query": "{date_window} 智能座舱 Tier1 QNX 火山引擎 豆包 AR-HUD 德赛西威 东软 华为 合作",
+      "english": "{date_window} automotive Tier 1 digital cockpit QNX Cerence AR-HUD launch",
+      "focus": "QNX虚拟化、火山引擎/豆包车端演进、AR-HUD光学与关键座舱供应链（剔除无交付物MOU）"
     }
-];
+  ];
 
   function buildInterfacesData() {
     const metrics = window.__DC_DAILY_METRICS__;
@@ -426,7 +591,7 @@
         id: "subscription_queue",
         filename: "subscription_queue.json",
         scope: "前端 → Bot 反向输入",
-        desc: "用户在门户「快速检索与订阅」输入未收录关键词后存入 localStorage（dc_subscription_queue_v1），导出标准 JSON 供 Bot 下次巡检跟进。",
+        desc: "读者可在「快速检索与订阅」中保存选题，再将队列导出为 JSON。下方为示例数据。",
         json: JSON.stringify(
           {
             exportedAt: "2026-12-15T08:30:00.000Z",
@@ -449,11 +614,11 @@
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;">
               <span class="bi-mono-tag">1. 检索未命中</span>
               <span>→</span>
-              <span class="bi-mono-tag">2. 加入 localStorage 队列</span>
+              <span class="bi-mono-tag">2. 加入订阅队列</span>
               <span>→</span>
               <span class="bi-mono-tag bi-mono-tag--cobalt">3. 导出 JSON 给 Bot 规划</span>
             </div>
-            <div style="font-size:12.5px;color:var(--bi-ink-soft);line-height:1.5;">形成「读者需求 → 专题订阅队列 → Bot 定向采集 → 归档上线」的双向闭环。</div>
+            <div style="font-size:12.5px;color:var(--bi-ink-soft);line-height:1.5;">导出的选题可交给规划员，导出操作本身不会启动调研。</div>
           </div>
         `,
       },
@@ -481,7 +646,7 @@
   let activeSmMode = "verifier";
   let activeSmState = "PASS";
   let activeCtxMode = "filebus";
-  let activeRuntime = "local_llm";
+  let activeRuntime = "python";
   let activeScriptFilter = "all";
   let activeTrackId = "cockpit_tech";
   let activeIfaceId = "daily_metrics";
@@ -497,6 +662,7 @@
     });
     if (fcPanel) fcPanel.hidden = activeArchView !== "flowchart";
     if (layerPanel) layerPanel.hidden = activeArchView !== "layers";
+    document.getElementById("bi-arch-files-panel").hidden = activeArchView !== "files";
   }
 
   function renderFlowchart() {
@@ -543,7 +709,7 @@
     });
 
     // Render Node Inspector
-    const node = FLOWCHART_NODES[activeFcNode] || FLOWCHART_NODES["fc-master"];
+    const node = scenarioStep(activeFcNode, activeFcScenario);
     if (!inspector || !node) return;
     inspector.innerHTML = `
       <div class="bi-fc-insp-col">
@@ -552,14 +718,17 @@
           <h3 class="bi-inspector-title" style="margin-top:8px;">${escapeHtml(node.title)}</h3>
         </div>
         <p class="bi-inspector-role">${escapeHtml(node.summary)}</p>
+        <button type="button" class="bi-file-link" data-open-files>查看本步文件交接 →</button>
       </div>
       <div class="bi-fc-insp-col">
         <div class="bi-inspector-box">
-          <span>输入与输出</span>
-          <p>${escapeHtml(node.io)}</p>
+          <span>输入</span>
+          <p>${escapeHtml(node.input)}</p>
+          <span>输出</span>
+          <p>${escapeHtml(node.output)}</p>
         </div>
         <div class="bi-inspector-box">
-          <span>执行方式与联网边界</span>
+          <span>执行者与规则</span>
           <p>${escapeHtml(node.scripts)}<br />${escapeHtml(node.network)}</p>
         </div>
       </div>
@@ -880,19 +1049,9 @@
     const nodeMid = document.getElementById("sm-node-mid-label");
     const nodeBack = document.getElementById("sm-node-back-label");
     const nodeFail = document.getElementById("sm-node-fail-label");
-    if (activeSmMode === "verifier") {
-      if (nodeMain) nodeMain.textContent = "独立双审";
-      if (nodePass) nodePass.textContent = "PASS / GAPS";
-      if (nodeMid) nodeMid.textContent = "Writer 修订";
-      if (nodeBack) nodeBack.textContent = "增量补搜";
-      if (nodeFail) nodeFail.textContent = "留待复核";
-    } else {
-      if (nodeMain) nodeMain.textContent = "分支证据检查";
-      if (nodePass) nodePass.textContent = "交给技术写手";
-      if (nodeMid) nodeMid.textContent = "复用已有稿件";
-      if (nodeBack) nodeBack.textContent = "定向补搜";
-      if (nodeFail) nodeFail.textContent = "保留进度";
-    }
+    [nodeMain,nodePass,nodeMid,nodeBack,nodeFail].forEach((node,i) => {
+      if (node) node.textContent = machine.labels[i];
+    });
 
     // Highlight SVG path
     document.querySelectorAll(".bi-sm-path").forEach((p) => {
@@ -1130,6 +1289,7 @@
     initialized = true;
 
     drawRouteMap();
+    bindFiles();
     document.querySelectorAll("[data-svg-layer], [data-fc-node]").forEach(node => {
       node.setAttribute("tabindex","0");
       node.setAttribute("role","button");
@@ -1175,10 +1335,14 @@
       });
     });
 
-    // Architecture view mode tabs (Flowchart vs 6-Layers)
+    // Architecture views
     document.querySelectorAll("[data-arch-view]").forEach((btn) => {
       btn.addEventListener("click", () => {
         activeArchView = btn.dataset.archView;
+        if (activeArchView === "files") {
+          selectedModules = null;
+          renderFiles();
+        }
         if (activeArchView !== "flowchart") stopFlowTrace();
         renderArchViewMode();
       });
@@ -1313,7 +1477,20 @@
       }
     });
 
-    window.addEventListener("scroll", () => requestAnimationFrame(updateBotScrollUi), { passive: true });
+    let botScrollTicking = false;
+    window.addEventListener(
+      "scroll",
+      () => {
+        const botView = document.getElementById("bot-view");
+        if (!botView || botView.hidden || botScrollTicking) return;
+        botScrollTicking = true;
+        requestAnimationFrame(() => {
+          botScrollTicking = false;
+          updateBotScrollUi();
+        });
+      },
+      { passive: true }
+    );
   }
 
   function renderAll() {

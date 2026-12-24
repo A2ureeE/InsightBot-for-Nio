@@ -10,6 +10,7 @@
   const OVERRIDES_KEY = "dc_admin_overrides_v1";
   const TOKEN_KEY = "dc_admin_token";
   const QUEUE_KEY = "dc_subscription_queue_v1";
+  const SYSTEM_FEEDBACK_KEY = "dc_system_feedback_v1";
   const FEEDBACK_KEY = "dc_report_feedback_v1";
   const isFileProtocol = window.location.protocol === "file:";
 
@@ -117,7 +118,33 @@
     }
   }
 
+  const scriptLoadCache = new Map();
+  function loadLocalScriptOnce(src) {
+    if (scriptLoadCache.has(src)) return scriptLoadCache.get(src);
+    const p = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error(`failed to load ${src}`));
+      document.head.appendChild(s);
+    });
+    scriptLoadCache.set(src, p);
+    return p;
+  }
+
+  async function ensureOfflineMirrors() {
+    if (!isFileProtocol) return;
+    const pending = [];
+    if (!window.__DC_REPORTS__) pending.push(loadLocalScriptOnce("data/reports.js"));
+    if (!window.__DC_DAILY_METRICS__) pending.push(loadLocalScriptOnce("data/daily_metrics.js"));
+    if (!window.__DC_FEATURED__) pending.push(loadLocalScriptOnce("data/featured_deep_dives.js"));
+    await Promise.allSettled(pending);
+  }
+
   async function loadReportsSource() {
+    await ensureOfflineMirrors();
+    const idx = await readDataJSON("data/reports_index.json");
+    if (idx && Array.isArray(idx.reports)) return idx;
     const json = await readDataJSON("data/reports.json");
     if (json && Array.isArray(json.reports)) return json;
     if (window.__DC_REPORTS__ && Array.isArray(window.__DC_REPORTS__.reports)) {
@@ -172,7 +199,7 @@
     const res = await remote("/api/admin/reports");
     if (res && res.ok && Array.isArray(res.data)) return ok("remote", res.data);
     const data = await loadReportsSource();
-    return ok("local", data.reports || [], "后端未接入，读取 data/reports.json");
+    return ok("local", data.reports || [], "后端未接入，读取 data/reports_index.json");
   }
 
   async function getArticle(id) {
@@ -180,8 +207,25 @@
       return (await remote("/api/admin/reports/" + encodeURIComponent(id))) ||
         fail("remote", "offline", "无法读取后台原稿，请检查连接后重试");
     }
-    const item = (await loadReportsSource()).reports.find(r => r.id === id);
-    return item ? ok("local", item) : fail("local", "missing", "本地索引中找不到文章");
+    const source = await loadReportsSource();
+    const item = (source.reports || []).find((r) => r.id === id);
+    if (!item) return fail("local", "missing", "本地索引中找不到文章");
+    if (typeof item.content === "string") return ok("local", item);
+    if (item.contentFile && !isFileProtocol) {
+      const qs = item.contentHash ? `?v=${encodeURIComponent(item.contentHash)}` : "";
+      try {
+        const res = await fetch(item.contentFile + qs);
+        if (res.ok) {
+          const payload = await res.json();
+          if (payload && typeof payload.content === "string") {
+            return ok("local", Object.assign({}, item, { content: payload.content }));
+          }
+        }
+      } catch (_) {}
+    }
+    const full = await readDataJSON("data/reports.json");
+    const fullItem = full && Array.isArray(full.reports) ? full.reports.find((r) => r.id === id) : null;
+    return fullItem ? ok("local", fullItem) : fail("local", "missing", "无法加载文章正文");
   }
 
   async function updateArticle(id, revision, content) {
@@ -196,6 +240,7 @@
     if (res) return res;
     const draft = loadOverrides().dailyMetrics;
     if (draft) return ok("local", draft, "本地草稿");
+    await ensureOfflineMirrors();
     const json = (await readDataJSON("data/daily_metrics.json")) || window.__DC_DAILY_METRICS__ || null;
     return json ? ok("local", json, "data/daily_metrics.json") : fail("local", "not_found", "未找到 daily_metrics");
   }
@@ -224,6 +269,7 @@
     if (res) return res;
     const draft = loadOverrides().featured;
     if (draft) return ok("local", draft, "本地草稿");
+    await ensureOfflineMirrors();
     const json = (await readDataJSON("data/featured_deep_dives.json")) || window.__DC_FEATURED__ || null;
     return json ? ok("local", json, "data/featured_deep_dives.json") : fail("local", "not_found", "未找到 featured_deep_dives");
   }
@@ -300,6 +346,72 @@
     return ok(config.token && ids.length ? "remote" : "local", { items: [] }, "队列已清空");
   }
 
+  async function getSystemFeedback() {
+    const res = await remote("/api/admin/system-feedback?limit=500");
+    if (config.token && !isFileProtocol && !res?.ok) {
+      return res || fail("remote", "offline", "无法读取服务端反馈，请重新连接");
+    }
+    if (res && res.ok && res.data && Array.isArray(res.data.items)) {
+      return ok(
+        "remote",
+        {
+          exportedAt: new Date().toISOString(),
+          type: "system_feedback",
+          items: res.data.items,
+          ids: res.data.items.map((item) => item.id),
+        },
+        ""
+      );
+    }
+    let items = [];
+    try {
+      items = JSON.parse(localStorage.getItem(SYSTEM_FEEDBACK_KEY) || "[]") || [];
+    } catch (_) {
+      items = [];
+    }
+    return ok(
+      "local",
+      { exportedAt: new Date().toISOString(), type: "system_feedback", items: Array.isArray(items) ? items : [] },
+      "本机反馈"
+    );
+  }
+
+  async function deleteSystemFeedback(id) {
+    if (typeof id === "number" && config.token && !isFileProtocol) {
+      return (
+        (await remote(`/api/admin/system-feedback/${id}`, { method: "DELETE" })) ||
+        fail("remote", "offline", "无法删除服务端反馈，请检查连接后重试")
+      );
+    }
+    try {
+      const items = JSON.parse(localStorage.getItem(SYSTEM_FEEDBACK_KEY) || "[]") || [];
+      const next = (Array.isArray(items) ? items : []).filter((item) => String(item.id) !== String(id));
+      localStorage.setItem(SYSTEM_FEEDBACK_KEY, JSON.stringify(next));
+      return ok("local", { items: next }, "已删除本机反馈");
+    } catch (_) {
+      return fail("local", "storage_error", "删除本机反馈失败");
+    }
+  }
+
+  async function clearSystemFeedback(feedbackData) {
+    const ids = (feedbackData && feedbackData.ids) || [];
+    if (config.token && !isFileProtocol && !ids.length)
+      return fail("remote", "missing_ids", "请先刷新服务端反馈列表");
+    if (ids.length && (!config.token || isFileProtocol))
+      return fail("remote", "offline", "清除服务端反馈前请重新连接后台");
+    if (ids.length && config.token && !isFileProtocol) {
+      const results = await Promise.all(
+        ids.map((id) => remote(`/api/admin/system-feedback/${id}`, { method: "DELETE" }))
+      );
+      if (results.some((r) => !r?.ok)) return fail("remote", "partial", "部分反馈未清除，请刷新后核对");
+      return ok("remote", { items: [] }, "已清除本页反馈");
+    }
+    try {
+      localStorage.setItem(SYSTEM_FEEDBACK_KEY, "[]");
+    } catch (_) {}
+    return ok("local", { items: [] }, "反馈列表已清空");
+  }
+
   function exportJSON(filename, obj) {
     const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -324,6 +436,9 @@
     publishReport,
     getSubscriptionQueue,
     clearSubscriptionQueue,
+    getSystemFeedback,
+    deleteSystemFeedback,
+    clearSystemFeedback,
     exportJSON,
   };
 })();

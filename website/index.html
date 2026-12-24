@@ -9,10 +9,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
-    rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221d" />
-  <link rel="stylesheet" href="bot-info.css?v=20261221d" />
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
+    rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
+      rel="stylesheet" />
+  </noscript>
+  <link rel="stylesheet" href="styles.css?v=20261224a" />
 </head>
 
 <body>
@@ -71,6 +75,14 @@
     <div class="wipe-layer wipe-layer--blue-3"></div>
   </div>
 
+  <!-- Article navigation has its own stationary surface, separate from the opening wipe. -->
+  <div id="article-transition" class="article-transition" aria-hidden="true" hidden>
+    <div class="article-mark">
+      <span class="article-square"><span></span></span>
+      <span class="article-name">DC INSIGHT</span>
+    </div>
+  </div>
+
   <!-- Smart Sticky Header (Hides on scroll down, slides in on scroll up) -->
   <header id="site-header" class="site-header">
     <div id="portal-return-bar" class="portal-return-bar" aria-hidden="true"></div>
@@ -114,7 +126,7 @@
         <a href="#/" data-mobile-nav>概览首页</a>
         <a href="#archive" data-scroll="#archive" data-mobile-nav>近期报告与专题索引</a>
         <a href="#featured" data-scroll="#featured" data-mobile-nav>重点深析</a>
-        <a href="#subscribe" data-scroll="#subscribe" data-mobile-nav>快速检索与订阅</a>
+        <a href="#subscribe" data-scroll="#subscribe" data-mobile-nav>快速检索、订阅与反馈</a>
         <a href="#/bot" data-mobile-nav>Digital Cockpit Bot Info</a>
       </div>
     </div>
@@ -130,7 +142,7 @@
         <div class="hero-top">
           <div class="eyebrow">
             <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
-            <span>DIGITAL COCKPIT KNOWLEDGE BASE · <span id="hero-date">2026.12.15</span></span>
+            <span>DIGITAL COCKPIT KNOWLEDGE BASE · <span id="hero-date">—</span></span>
           </div>
           <h1 class="display-title hero-blue-wave">
             Digital Cockpit Insight Bot<br />
@@ -143,7 +155,7 @@
             跟踪智能座舱技术进展，提供周期简讯和深度专题，覆盖芯片与舱驾一体、端侧大模型、车用 OS 及车载健康。
           </p>
           <div class="hero-meta">
-            <span id="hero-count">18 篇已核验报告</span>
+            <span id="hero-count">加载中…</span>
             <span class="meta-sep">/</span>
             <span id="metrics-sync-badge">daily_metrics.json</span>
           </div>
@@ -243,60 +255,91 @@
         </div>
       </section>
 
-      <!-- 6. 快速检索与订阅 (Search KB -> Return matches OR Add to Subscription Queue) -->
-      <section id="subscribe" class="subscribe-section section-gutter" aria-label="快速检索与订阅">
+      <!-- 6. 快速检索、订阅与反馈 (Shared input: Search KB / Subscribe / System Feedback) -->
+      <section id="subscribe" class="subscribe-section section-gutter" aria-label="快速检索、订阅与反馈">
         <div class="subscribe-grid">
           <div class="subscribe-intro">
             <div class="eyebrow">
               <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
-              <span>SEARCH & SUBSCRIBE</span>
+              <span>SEARCH · SUBSCRIBE · FEEDBACK</span>
             </div>
             <h2 class="section-heading section-heading--left scroll-reveal-text" data-reveal-text>
-              快速检索与订阅
+              快速检索、订阅与反馈
             </h2>
             <p class="subscribe-desc">
-              输入想查的芯片、车型、架构或座舱技术关键词。系统优先检索本地知识库并返回匹配文章；无论是否命中，都可一键加入<strong>订阅队列</strong>——未收录课题交由 Digital Cockpit
-              Insight Bot
-              专题研究，已收录课题可持续订阅 Bot 的跟进推送。
+              输入想查的芯片、车型、架构或座舱技术关键词，优先检索本地知识库并可一键加入<strong>订阅队列</strong>。也可以切换至<strong>系统反馈</strong>模式，共用同一输入框提交对报告内容、检索体验、Bot 推送或界面的建议与问题。
             </p>
           </div>
 
           <div class="subscribe-card">
             <span class="corner-pixel corner-pixel--top" aria-hidden="true"></span>
-            <div class="prompt-mockup" aria-label="快速检索与订阅输入框">
-              <div class="prompt-chips">
-                <button type="button" class="prompt-chip" data-quick-query="8797">8797</button>
-                <button type="button" class="prompt-chip" data-quick-query="S-CORE">S-CORE</button>
-                <button type="button" class="prompt-chip" data-quick-query="星火">星火 X2.6</button>
-                <button type="button" class="prompt-chip" data-quick-query="座舱">座舱</button>
+            <div class="prompt-mockup" aria-label="快速检索、订阅与系统反馈输入框">
+              <div class="prompt-topbar">
+                <div class="prompt-mode-switch" role="tablist" aria-label="切换输入模式">
+                  <button type="button" class="prompt-mode-btn is-active" role="tab" aria-selected="true"
+                    data-prompt-mode="search">检索与订阅</button>
+                  <button type="button" class="prompt-mode-btn" role="tab" aria-selected="false"
+                    data-prompt-mode="feedback">系统反馈</button>
+                </div>
+                <div id="prompt-search-chips" class="prompt-chips">
+                  <button type="button" class="prompt-chip" data-quick-query="8797">8797</button>
+                  <button type="button" class="prompt-chip" data-quick-query="S-CORE">S-CORE</button>
+                  <button type="button" class="prompt-chip" data-quick-query="星火">星火 X2.6</button>
+                  <button type="button" class="prompt-chip" data-quick-query="座舱">座舱</button>
+                </div>
+                <div id="prompt-feedback-chips" class="prompt-chips" hidden>
+                  <button type="button" class="prompt-chip is-active" data-feedback-category="功能建议">功能建议</button>
+                  <button type="button" class="prompt-chip" data-feedback-category="内容质量">内容质量</button>
+                  <button type="button" class="prompt-chip" data-feedback-category="体验优化">体验优化</button>
+                  <button type="button" class="prompt-chip" data-feedback-category="问题反馈">问题反馈</button>
+                </div>
               </div>
               <div class="prompt-input-wrap">
-                <input id="prompt-search-input" type="text" placeholder="" aria-label="输入关键词检索知识库或提交专题订阅" />
+                <input id="prompt-search-input" type="text" maxlength="500" placeholder=""
+                  aria-label="输入关键词检索知识库或提交专题订阅" />
                 <span id="prompt-typewriter" class="prompt-typewriter" aria-hidden="true"></span>
+              </div>
+              <div id="prompt-feedback-meta" class="prompt-feedback-meta" hidden>
+                <input id="prompt-feedback-contact" type="text" maxlength="60"
+                  placeholder="称呼 / 飞书 / 邮箱（选填，便于跟进回复）" aria-label="联系方式（选填）" />
               </div>
               <div class="prompt-footer">
                 <span class="prompt-plus" aria-hidden="true">+</span>
-                <span id="prompt-db-status" class="prompt-model">KB Index · 18 docs</span>
-                <button id="prompt-search-submit" class="prompt-submit" type="button" aria-label="检索或订阅">
+                <span id="prompt-db-status" class="prompt-model">KB Index · 加载中…</span>
+                <button id="prompt-search-submit" class="prompt-submit" type="button" aria-label="检索或订阅"
+                  title="检索或订阅">
                   ↑
                 </button>
               </div>
             </div>
 
-            <!-- Live search result or subscription prompt -->
+            <!-- Live search result, subscription prompt, or feedback receipt -->
             <div id="search-outcome" class="search-outcome" hidden></div>
 
-            <!-- Subscription Queue Drawer (localStorage + JSON export) -->
+            <!-- Subscription Queue / My System Feedback Drawer (localStorage + API + JSON export) -->
             <div class="queue-panel">
-              <div class="queue-head">
-                <span>订阅队列 · 专题研究 (<strong id="queue-count">0</strong>)</span>
-                <div class="queue-actions">
-                  <button id="btn-export-queue" class="queue-link-btn" type="button">导出 JSON</button>
-                  <button id="btn-clear-queue" class="queue-link-btn" type="button">清空</button>
+              <div id="queue-drawer">
+                <div class="queue-head">
+                  <span>订阅队列 · 专题研究 (<strong id="queue-count">0</strong>)</span>
+                  <div class="queue-actions">
+                    <button id="btn-export-queue" class="queue-link-btn" type="button">导出 JSON</button>
+                    <button id="btn-clear-queue" class="queue-link-btn" type="button">清空</button>
+                  </div>
                 </div>
+                <ul id="queue-list" class="queue-list"></ul>
+                <div id="queue-empty" class="queue-empty">暂无订阅项。未收录课题可加入专题研究，已收录课题也可订阅 Bot 跟进推送。</div>
               </div>
-              <ul id="queue-list" class="queue-list"></ul>
-              <div id="queue-empty" class="queue-empty">暂无订阅项。未收录课题可加入专题研究，已收录课题也可订阅 Bot 跟进推送。</div>
+              <div id="feedback-drawer" hidden>
+                <div class="queue-head">
+                  <span>我的系统反馈 (<strong id="feedback-count">0</strong>)</span>
+                  <div class="queue-actions">
+                    <button id="btn-export-feedback" class="queue-link-btn" type="button">导出 JSON</button>
+                    <button id="btn-clear-feedback" class="queue-link-btn" type="button">清空</button>
+                  </div>
+                </div>
+                <ul id="feedback-list" class="queue-list"></ul>
+                <div id="feedback-empty" class="queue-empty">暂无反馈记录。欢迎提交对报告内容、检索体验、Bot 推送或界面的改进建议。</div>
+              </div>
             </div>
           </div>
         </div>
@@ -319,7 +362,7 @@
             <a href="#/bot" class="track-giant scroll-reveal-text" data-reveal-text data-reveal-mode="dark">Bot Info</a>
           </div>
           <p class="bot-band-sub">
-            调研 Bot v2.2.1 · 六赛道中英文检索 · P0 深度剖析 · P1 前沿探索
+            调研 Bot v3.2.5 · 六赛道中英文检索 · P0 深度剖析 · P1 前沿探索
           </p>
           <a href="#/bot" class="pill pill--light pill--lg">查看 Bot 更新与技术路线 →</a>
         </div>
@@ -346,7 +389,7 @@
               <li><a href="#/">概览首页</a></li>
               <li><a href="#archive" data-scroll="#archive">近期报告与专题索引</a></li>
               <li><a href="#featured" data-scroll="#featured">重点深析</a></li>
-              <li><a href="#subscribe" data-scroll="#subscribe">快速检索与订阅</a></li>
+              <li><a href="#subscribe" data-scroll="#subscribe">快速检索、订阅与反馈</a></li>
               <li><a href="#/bot">Digital Cockpit Insight Bot Info</a></li>
             </ul>
           </div>
@@ -362,9 +405,9 @@
           <div class="footer-col">
             <div class="footer-label">档案统计</div>
             <div class="footer-stats">
-              <div><strong id="footer-total-reports">18</strong> 篇报告</div>
-              <div><strong id="footer-total-dates">3</strong> 个发布批次</div>
-              <div>更新至 <strong id="footer-updated-date">2026-12-15</strong></div>
+              <div><strong id="footer-total-reports">—</strong> 篇报告</div>
+              <div><strong id="footer-total-dates">—</strong> 个发布批次</div>
+              <div>更新至 <strong id="footer-updated-date">—</strong></div>
             </div>
           </div>
         </div>
@@ -382,21 +425,47 @@
 
     <header class="reader-header">
       <div class="reader-header-inner">
-        <a href="#/" class="reader-breadcrumb" aria-label="返回知识库首页">
-          <span class="brand-square"></span>
-          <strong>DC INSIGHT</strong>
-          <span class="crumb-sep">/</span>
-          <span>知识库全文</span>
-        </a>
+        <div class="reader-header-left">
+          <button id="reader-toc-toggle" class="reader-toc-toggle" type="button"
+            aria-expanded="false" aria-controls="reader-toc" hidden>
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+              stroke-width="1.65" stroke-linecap="round" aria-hidden="true">
+              <path d="M2.5 4h11M2.5 8h8M2.5 12h10" />
+            </svg>
+            <span>目录</span>
+          </button>
+          <a href="#/" class="reader-breadcrumb" aria-label="返回知识库首页">
+            <span class="brand-square"></span>
+            <strong>DC INSIGHT</strong>
+            <span class="crumb-sep">/</span>
+            <span class="crumb-label">知识库全文</span>
+          </a>
+        </div>
 
         <div class="reader-actions">
+          <button id="reader-back-brief" class="reader-text-btn reader-back-brief-btn" type="button" hidden>← 返回日报</button>
           <button id="reader-theme-toggle" class="reader-text-btn" type="button">Dark</button>
-          <a href="#/" class="reader-text-btn">← 返回</a>
+          <a href="#/" class="reader-text-btn" title="返回首页">← 返回</a>
         </div>
       </div>
     </header>
 
-    <article class="reader-article">
+    <div id="reader-toc-backdrop" class="reader-toc-backdrop" hidden></div>
+
+    <div id="reader-shell" class="reader-shell">
+      <aside id="reader-toc" class="reader-toc" aria-label="文章目录" hidden>
+        <div class="reader-toc-head">
+          <span class="reader-toc-title">
+            <span class="reader-toc-dot" aria-hidden="true"></span>
+            <span>目录</span>
+            <span id="reader-toc-count" class="reader-toc-count"></span>
+          </span>
+          <button id="reader-toc-close" class="reader-toc-close" type="button" aria-label="收起目录">×</button>
+        </div>
+        <nav id="reader-toc-list" class="reader-toc-list" aria-label="二级标题导航"></nav>
+      </aside>
+
+      <article class="reader-article">
       <div class="reader-meta-line">
         <span class="priority-badge reader-priority" data-priority="P0" hidden><svg width="21" height="21" aria-hidden="true" focusable="false"><use href="#icon-depth"/></svg><strong>P0</strong><span>深度技术剖析</span></span>
         <span class="priority-badge reader-priority" data-priority="P1" hidden><svg width="21" height="21" aria-hidden="true" focusable="false"><use href="#icon-explore"/></svg><strong>P1</strong><span>前沿技术探索</span></span>
@@ -457,6 +526,35 @@
         </div>
       </section>
     </article>
+    </div>
+
+    <div id="reader-ref-return" class="reader-ref-return" hidden>
+      <button id="reader-ref-return-btn" class="reader-ref-return-btn" type="button">
+        <span aria-hidden="true">↩</span>
+        <span id="reader-ref-return-label">返回原文</span>
+      </button>
+      <button id="reader-ref-return-close" class="reader-ref-return-close" type="button" aria-label="关闭返回提示">×</button>
+    </div>
+
+    <div id="reader-lightbox" class="reader-lightbox" role="dialog" aria-modal="true" aria-label="图片聚焦预览" hidden>
+      <div class="reader-lightbox-backdrop" data-lightbox-close></div>
+      <div class="reader-lightbox-toolbar">
+        <span id="reader-lightbox-counter" class="reader-lightbox-counter" hidden></span>
+        <div class="reader-lightbox-controls" role="group" aria-label="图片缩放与操作">
+          <button id="reader-lightbox-zoom-out" class="reader-lightbox-btn" type="button" aria-label="缩小" title="缩小 (−)">−</button>
+          <button id="reader-lightbox-zoom-reset" class="reader-lightbox-btn reader-lightbox-zoom-val" type="button" aria-label="重置为 100%" title="重置缩放 (0)">100%</button>
+          <button id="reader-lightbox-zoom-in" class="reader-lightbox-btn" type="button" aria-label="放大" title="放大 (+)">+</button>
+          <a id="reader-lightbox-open" class="reader-lightbox-btn reader-lightbox-link" target="_blank" rel="noopener noreferrer" title="在新标签页打开原图">原图 ↗</a>
+          <button id="reader-lightbox-close" class="reader-lightbox-btn reader-lightbox-close" type="button" data-lightbox-close aria-label="关闭预览" title="关闭 (Esc)">×</button>
+        </div>
+      </div>
+      <button id="reader-lightbox-prev" class="reader-lightbox-nav reader-lightbox-nav--prev" type="button" aria-label="上一张图片" title="上一张 (←)" hidden>‹</button>
+      <button id="reader-lightbox-next" class="reader-lightbox-nav reader-lightbox-nav--next" type="button" aria-label="下一张图片" title="下一张 (→)" hidden>›</button>
+      <div id="reader-lightbox-stage" class="reader-lightbox-stage">
+        <img id="reader-lightbox-img" class="reader-lightbox-img" alt="" title="点击退出图片聚焦" draggable="false" referrerpolicy="no-referrer" />
+      </div>
+      <div id="reader-lightbox-caption" class="reader-lightbox-caption" hidden></div>
+    </div>
   </div>
 
   <!-- =========================================================
@@ -476,7 +574,7 @@
 
         <nav class="bot-nav-pills" aria-label="Bot Info 章节导航">
           <button type="button" class="bot-nav-pill is-active" data-bi-nav="bi-hero">Bot 简介</button>
-          <button type="button" class="bot-nav-pill" data-bi-nav="bi-arch">技术路线</button>
+          <button type="button" class="bot-nav-pill" data-bi-nav="bi-arch">技术路线与文件</button>
           <button type="button" class="bot-nav-pill" data-bi-nav="bi-pipeline">分级演示</button>
           <button type="button" class="bot-nav-pill" data-bi-nav="bi-labs">采集与审核</button>
           <button type="button" class="bot-nav-pill" data-bi-nav="bi-runtime">隔离与脚本</button>
@@ -497,13 +595,13 @@
           <div>
             <div class="eyebrow">
               <span class="bi-pulse-dot"></span>
-              <span>调研 Bot　/　v2.2.1　/　2026.12.21</span>
+              <span>调研 Bot　/　v3.2.5　/　2026.12.22</span>
             </div>
             <h1 class="bi-hero-title hero-blue-wave">
               Digital Cockpit<br />Insight Bot
             </h1>
             <p class="bi-hero-lead">
-              <strong>一项新技术，怎么工作，又能用在哪里？</strong>核实过的事件先进入周期简讯。P0 专题从一次具体体验追到技术原理与工程取舍。P1 文章探索技术能带来哪些新场景，以及 NIO 值得先验证什么。
+              <strong>一条座舱新闻，怎样变成一篇技术拆解？</strong>研究员先回到原文，核实产品究竟交付了什么。周期简讯汇总这些变化，专题再追问它如何实现、有哪些限制，以及 NIO 值得验证什么。
             </p>
 
             <div class="bi-hero-kpis" aria-label="调研 Bot 的工作方式">
@@ -523,9 +621,9 @@
                 <div class="bi-kpi-sub">从变化到验证</div>
               </div>
               <div class="bi-kpi-card">
-                <div class="bi-kpi-val" data-kpi-target="2" data-kpi-suffix="审">2<em>审</em></div>
-                <div class="bi-kpi-lbl">专题终审</div>
-                <div class="bi-kpi-sub">通用与专家</div>
+                <div class="bi-kpi-val" data-kpi-target="2" data-kpi-suffix="段">2<em>段</em></div>
+                <div class="bi-kpi-lbl">周期发布</div>
+                <div class="bi-kpi-sub">简讯与专题</div>
               </div>
             </div>
           </div>
@@ -588,7 +686,7 @@
                 <text x="83" y="111" fill="#ffffff" font-family="Inter, sans-serif" font-size="14"
                   font-weight="700">流程编排 · 简讯与深研分别调度</text>
                 <text x="83" y="129" fill="#6ae6e6" font-family="JetBrains Mono, monospace"
-                  font-size="11">bot_v22.py · 分级写作与审核</text>
+                  font-size="11">_batch_state.json · 记录事件进度</text>
               </g>
 
               <!-- Research and writing -->
@@ -620,30 +718,36 @@
                 <rect x="308" y="260" width="218" height="60" rx="4" fill="#0f1b36" stroke="rgba(255,255,255,0.2)" />
                 <text x="324" y="287" fill="#ffffff" font-family="Inter, sans-serif" font-size="14"
                   font-weight="700">本地文件目录</text>
-                <text x="324" y="307" fill="#7cb2ff" font-family="JetBrains Mono, monospace" font-size="11">原文、证据索引与报告</text>
+                <text x="324" y="307" fill="#7cb2ff" font-family="JetBrains Mono, monospace" font-size="11">Doc-*.md · bg.md · qus.json</text>
               </g>
             </svg>
 
             <div class="bi-schematic-foot">
-              <span>提示：点击上方模块，查看对应分层说明</span>
-              <span>同一套流程同时兼容云端与本地大模型</span>
+              <span>点击模块查看各层职责</span>
+              <span>支持 Python 编排与宿主分步执行</span>
             </div>
           </div>
         </div>
 
         <article class="bi-release" aria-labelledby="bi-release-title">
           <header>
-            <div class="eyebrow"><span class="eyebrow-dot eyebrow-dot--cobalt"></span>版本更新　·　<time datetime="2026-12-21">2026.12.21</time></div>
-            <h2 id="bi-release-title">v2.2.1</h2>
-            <button type="button" id="bi-release-route">查看技术路线 ↓</button>
+            <div class="eyebrow"><span class="eyebrow-dot eyebrow-dot--cobalt"></span>当前版本　·　<time datetime="2026-12-22">2026.12.22</time></div>
+            <h2 id="bi-release-title">v3.2.5</h2>
+            <div class="bi-release-links">
+              <button type="button" id="bi-release-files">查看模块输入与输出 ↓</button>
+              <button type="button" id="bi-release-route">演示工作流程 ↓</button>
+            </div>
           </header>
           <div class="bi-release-list">
-            <div><h3><span class="priority-badge" data-priority="P0"><svg width="21" height="21" aria-hidden="true" focusable="false"><use href="#icon-depth"/></svg><strong>P0</strong><span>深度技术剖析</span></span></h3><p>从用户的一次操作开始，追到输入、决策、执行与反馈。解释体验差异从何而来，失效时如何处理，工程上要付出什么代价。</p></div>
-            <div><h3><span class="priority-badge" data-priority="P1"><svg width="21" height="21" aria-hidden="true" focusable="false"><use href="#icon-explore"/></svg><strong>P1</strong><span>前沿技术探索</span></span></h3><p>每个 P1 事件都有独立文章。简述进展，讲清一到两项关键技术，探索座舱应用，再提出 NIO 可以尝试的验证方案和衡量指标。</p></div>
-            <div><h3>简讯先发，专题随后可读</h3><p>日报尽量为每条资讯配一张原文图片，并标明出处。专题发布后可从简讯直接打开全文。P2 仅进入简讯。</p></div>
-            <div><h3>两类稿件，分别审读</h3><p>深度剖析重点检查原理、工程与体验，前沿探索重点检查技术增量、场景与验证方法。两类文章都要经得起原文核对。</p></div>
-            <details class="bi-release-history"><summary>回顾 v2.1.0</summary>
-              <p>周期简讯与技术研究分开推进。每项技术独立研究和写作，技术稿齐备后由总主笔规划章节、精读并独立成文。成稿后统一撰写导读、研判和 NIO 建议，再轻量润色、双审与定点返修。</p>
+            <div><h3><span class="priority-badge" data-priority="P0"><svg width="21" height="21" aria-hidden="true" focusable="false"><use href="#icon-depth"/></svg><strong>P0</strong><span>深度技术剖析</span></span></h3><p>从一次操作追到模块之间如何协作。研究员按技术问题找原文，写手分章解释机制、性能代价和失效条件。</p></div>
+            <div><h3><span class="priority-badge" data-priority="P1"><svg width="21" height="21" aria-hidden="true" focusable="false"><use href="#icon-explore"/></svg><strong>P1</strong><span>前沿技术探索</span></span></h3><p>讲清关键技术增量，区分已经落地的功能与值得尝试的座舱场景。宿主分步执行时，一位写手就能交付完整初稿。</p></div>
+            <div><h3>简讯先发，专题随后关联</h3><p>背景核验结束后，已确认的事件进入周期简讯。P2 到此结束。P0 和 P1 的专题归档后，读者可从对应条目打开全文。</p></div>
+            <div><h3>分支稿如何交给总主笔和组稿脚本</h3><p>研究员留下原文和问题，分支写手交出正文和摘要。总主笔根据摘要研判，脚本再合成全文，交给润色员和格式审稿人。</p></div>
+            <details class="bi-release-history"><summary>v3.2.5 的调度变化与检查范围</summary>
+              <p>队列支持按空位领取任务，跳过已在执行的条目。联网与离线任务分别调度。标记专题完成时，队列默认检查同名元数据中的等级和事件编号格式，缺少润色记录会给出警告。</p>
+            </details>
+            <details class="bi-release-history"><summary>回顾 v2.2.1 与 v2.1.0</summary>
+              <p>v2.1.0 将周期简讯和技术研究分开推进。v2.2.1 区分 P0 工程剖析与 P1 场景探索，采用通用审稿与专家复审。当时由总主笔精读并独立成篇。</p>
             </details>
           </div>
         </article>
@@ -658,12 +762,13 @@
               <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
               <span>01 · WORKFLOW OVERVIEW</span>
             </div>
-            <h2 class="bi-h2">技术路线 · 从事件到专题</h2>
-            <p class="bi-sub">选择一条路径，查看事件在哪一步进入简讯、哪些技术需要深研，以及主笔如何把研究成果写成专题。</p>
+            <h2 class="bi-h2">从事件到专题</h2>
+            <p class="bi-sub">路径 A 由 Python 编排，路径 B 由宿主逐步派发。选择流程查看每一步，或按文件名查找谁生成它、谁接着读。</p>
           </div>
 
           <div class="bi-filter-bar" role="group" aria-label="架构视图切换">
             <button type="button" class="bi-filter-btn is-active" data-arch-view="flowchart">工作流程图</button>
+            <button type="button" class="bi-filter-btn" data-arch-view="files">模块与文件交接</button>
             <button type="button" class="bi-filter-btn" data-arch-view="layers">六层结构拆解</button>
           </div>
         </div>
@@ -674,8 +779,9 @@
             <div class="bi-filter-bar" role="group" aria-label="流程场景路径筛选">
               <button type="button" class="bi-filter-btn is-active" data-fc-scenario="all">全景</button>
               <button type="button" class="bi-filter-btn" data-fc-scenario="brief">周期简讯</button>
-              <button type="button" class="bi-filter-btn" data-fc-scenario="P0">P0 深度剖析</button>
-              <button type="button" class="bi-filter-btn" data-fc-scenario="P1">P1 前沿探索</button>
+              <button type="button" class="bi-filter-btn" data-fc-scenario="P0">B · P0 深度剖析</button>
+              <button type="button" class="bi-filter-btn" data-fc-scenario="P1">B · P1 前沿探索</button>
+              <button type="button" class="bi-filter-btn" data-fc-scenario="python">A · P0 / P1</button>
               <button type="button" class="bi-filter-btn" data-fc-scenario="P2">P2 简讯</button>
               <button type="button" class="bi-filter-btn" data-fc-scenario="Drop">Drop</button>
               <button type="button" class="bi-filter-btn" data-fc-scenario="single">指定专题</button>
@@ -693,7 +799,7 @@
               <div class="bi-fc-bar">
                 <span class="bi-schematic-title">
                   <span class="bi-pulse-dot bi-pulse-dot--emerald"></span>
-                  图 1 · 调研 Bot v2.2.1
+                  图 1 · 调研 Bot v3.2.5
                 </span>
                 <span id="bi-fc-scenario-desc" style="font-size:13px;color:#4b5166;"></span>
               </div>
@@ -722,7 +828,7 @@
                   <span><i style="background:#00959a;"></i>发现与核验</span>
                   <span><i style="background:#3886ef;"></i>技术研究与写作</span>
                   <span><i style="background:#15803d;"></i>交付与归档</span>
-                  <span><i style="background:#b45309;"></i>过滤与返修</span>
+                  <span><i style="background:#b45309;"></i>噪音过滤</span>
                 </div>
                 <span>点击任意节点查看详情，或点上方按钮演示路径</span>
               </div>
@@ -741,14 +847,35 @@
               <p>发生了什么变化？输入怎样变成输出？和基线相比有何取舍？给车端带来什么价值？受哪些条件限制？下一步怎样验证？同类论文可以解释可行路径，产品是否采用还要回到原始证据。</p>
             </div>
             <div class="bi-essay-note">
-              <h4>为什么要等技术稿写完再分章？</h4>
-              <p>例如端云路由和语音交互都涉及弱网回退。总主笔可以把回退机制集中讲一次，再分别解释两条链路的差异。技术研究的分工不限定最终章节数。</p>
+              <h4>分支研究和最终分章有何关系？</h4>
+              <p>路径 B 的 P0 在采集结束后才分章。若两条分支都谈弱网回退，可指定一章解释机制，另一章只讲体验。路径 A 直接沿用采集分支。</p>
             </div>
             <div class="bi-essay-note">
-              <h4>一项研究未通过会怎样？</h4>
-              <p>已核实的事件仍可进入简讯。研究和终审共享每个事件最多一次的定向补搜机会。仍无新证据时，深稿留待复核，已完成的其他技术稿可以复用。</p>
+              <h4>审稿能核实哪些问题？</h4>
+              <p>脚本能检查引用编号是否存在，格式审稿人检查导读、图片和排版。例如两组时延是否采用相同测试条件，仍要靠研究员和写手回到原文核实。</p>
             </div>
           </div>
+        </div>
+
+        <div id="bi-arch-files-panel" hidden>
+          <header class="bi-files-head">
+            <div>
+              <h3 id="bi-files-title" tabindex="-1">模块输入、输出与上下文交接</h3>
+              <p>Markdown 保存原文与稿件，JSON 保存任务、索引和审核结果。括号内为直接传递的内容，无固定文件名。<code>*</code> 代表可变部分，<code>[日周月]</code> 取其一。</p>
+            </div>
+            <div class="bi-files-search">
+              <input type="search" id="bi-files-query" aria-label="查找文件名或模块" maxlength="180" placeholder="文件名或模块，如 qus.json" />
+              <button type="button" class="bi-file-link" id="bi-files-reset">重置</button>
+            </div>
+          </header>
+          <div class="bi-arch-toolbar">
+            <div class="bi-filter-bar" role="group" aria-label="按处理阶段筛选" id="bi-files-filter"></div>
+            <span id="bi-files-count" role="status"></span>
+          </div>
+          <table class="bi-files" aria-labelledby="bi-files-title">
+            <thead><tr><th scope="col">模块与执行者</th><th scope="col">输入文件</th><th scope="col">输出文件</th><th scope="col">交给谁使用</th></tr></thead>
+            <tbody id="bi-files-rows"></tbody>
+          </table>
         </div>
 
         <div id="bi-arch-layers-panel" hidden>
@@ -780,7 +907,7 @@
               <span>02 · INTERACTIVE PIPELINE SIMULATOR</span>
             </div>
             <h2 class="bi-h2">同一批事件，四种处理方式</h2>
-            <p class="bi-sub">以下为分级示例。选择事件，逐步查看它会留下哪些资料，以及读者最终能看到什么。</p>
+            <p class="bi-sub">以下按路径 B 演示单条事件。P0 和 P1 展示专题写作分支，同一事件的简讯另行汇总。</p>
           </div>
           <span id="bi-pipe-case-badge" class="bi-mono-tag bi-mono-tag--cobalt">P0 重大发布</span>
         </div>
@@ -827,7 +954,7 @@
               <span>03 · SOURCE CHECKS & REVIEW</span>
             </div>
             <h2 class="bi-h2">采集兜底与审稿把关</h2>
-            <p class="bi-sub">遇到动态网页怎么逐级抓取，审稿未通过时怎么退回修改而不陷入死循环，可以直接点选下方场景测试。</p>
+            <p class="bi-sub">选择不同的网页与审稿情形，查看哪些问题能自动处理，哪些需要保留草稿继续核对。</p>
           </div>
         </div>
 
@@ -858,18 +985,18 @@
             <div class="bi-lab-head">
               <div>
                 <span class="bi-mono-tag">LAB B · BOUNDED STATE MACHINE</span>
-                <h3 class="bi-lab-title">从证据检查到专题双审</h3>
+                <h3 class="bi-lab-title">文献检查与专题审核</h3>
               </div>
               <div class="bi-lab-pills" role="group" aria-label="切换状态机视角">
-                <button type="button" class="bi-lab-pill is-active" data-sm-mode="verifier">专题双审</button>
-                <button type="button" class="bi-lab-pill" data-sm-mode="pre_gate">技术分支检查</button>
+                <button type="button" class="bi-lab-pill is-active" data-sm-mode="verifier">格式审查</button>
+                <button type="button" class="bi-lab-pill" data-sm-mode="pre_gate">文献检查</button>
               </div>
             </div>
 
             <div class="bi-sm-svg-wrap">
               <div
                 style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-family:var(--font-mono);font-size:11px;color:rgba(255,255,255,0.68);">
-                <span id="bi-sm-svg-title">Phase 4 · 专题双审闭环</span>
+                <span id="bi-sm-svg-title">Phase 4 · 格式审查</span>
                 <span>点击下方状态键触发流转路径</span>
               </div>
               <svg class="bi-sm-svg" viewBox="0 0 520 215" role="img" aria-label="四态路由状态机流转图">
@@ -886,12 +1013,12 @@
                 <text id="sm-node-main-label" x="85" y="100" fill="#ffffff" font-family="Inter, sans-serif"
                   font-size="13" font-weight="700" text-anchor="middle">Verifier 终审</text>
                 <text x="85" y="118" fill="#6ae6e6" font-family="JetBrains Mono, monospace" font-size="9.5"
-                  text-anchor="middle">v2.2.1</text>
+                  text-anchor="middle">v3.2.5</text>
 
                 <!-- Top Right: PASS -->
                 <rect x="336" y="14" width="164" height="46" rx="4" fill="#0c2620" stroke="rgba(34,197,94,0.55)" />
                 <text id="sm-node-pass-label" x="418" y="35" fill="#4ade80" font-family="JetBrains Mono, monospace"
-                  font-size="11.5" font-weight="700" text-anchor="middle">PASS / GAPS</text>
+                  font-size="11.5" font-weight="700" text-anchor="middle">归档专题</text>
                 <text x="418" y="50" fill="rgba(255,255,255,0.65)" font-family="Inter, sans-serif" font-size="10.5"
                   text-anchor="middle">进入下一步</text>
 
@@ -905,9 +1032,9 @@
                 <!-- Bottom Mid: RESEARCH LOOP -->
                 <rect x="194" y="146" width="122" height="46" rx="4" fill="#10213d" stroke="rgba(0,210,210,0.55)" />
                 <text id="sm-node-back-label" x="255" y="167" fill="#6ae6e6" font-family="JetBrains Mono, monospace"
-                  font-size="11" font-weight="700" text-anchor="middle">增量补搜</text>
+                  font-size="11" font-weight="700" text-anchor="middle">重新检查</text>
                 <text x="255" y="182" fill="rgba(255,255,255,0.65)" font-family="Inter, sans-serif" font-size="10"
-                  text-anchor="middle">无新增即停止</text>
+                  text-anchor="middle">按需执行</text>
 
                 <!-- Bottom Right: FAIL / PENDING -->
                 <rect x="336" y="146" width="164" height="46" rx="4" fill="#241013" stroke="rgba(239,68,68,0.55)" />
@@ -935,8 +1062,8 @@
               <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
               <span>04 · CONTEXT ISOLATION & DUAL RUNTIME</span>
             </div>
-            <h2 class="bi-h2">为什么拆成短会话，以及本地脚本做什么</h2>
-            <p class="bi-sub">分支写手只读对应的证据包，总主笔先读全篇事实索引，再精读选定文章。各阶段通过文件交接，重试时可以复用已核验的资料。</p>
+            <h2 class="bi-h2">不同角色能读到哪些资料？</h2>
+            <p class="bi-sub">分支写手读指定原文，总主笔读背景和各章摘要。短会话节省上下文，但摘要漏掉的测试条件也可能在综合研判中丢失。</p>
           </div>
         </div>
 
@@ -945,7 +1072,7 @@
           <div class="bi-panel-card">
             <div class="bi-lab-head">
               <div>
-                <span class="bi-mono-tag">CONTEXT WINDOW BUDGET</span>
+                <span class="bi-mono-tag">CONTEXT HANDOFF</span>
                 <h3 class="bi-lab-title">写手如何使用资料</h3>
               </div>
               <span id="bi-ctx-badge" class="bi-mono-tag bi-mono-tag--cobalt">分角色读取</span>
@@ -954,6 +1081,7 @@
             <div class="bi-lab-pills">
               <button type="button" class="bi-lab-pill is-active" data-ctx-mode="filebus">技术写手</button>
               <button type="button" class="bi-lab-pill" data-ctx-mode="chief">总主笔</button>
+              <button type="button" class="bi-lab-pill" data-ctx-mode="direct">P1 写手</button>
             </div>
 
             <div id="bi-ctx-bars" class="bi-ctx-bars"></div>
@@ -970,8 +1098,8 @@
                 <h3 class="bi-lab-title" style="color:#fff;">运行环境与调度方式</h3>
               </div>
               <div class="bi-lab-pills">
-                <button type="button" class="bi-dark-pill is-active" data-runtime-mode="local_llm">本地部署大模型</button>
-                <button type="button" class="bi-dark-pill" data-runtime-mode="antigravity">云端 / 宿主 Agent</button>
+                <button type="button" class="bi-dark-pill is-active" data-runtime-mode="python">A · Python 编排</button>
+                <button type="button" class="bi-dark-pill" data-runtime-mode="host">B · 宿主分步</button>
               </div>
             </div>
 
@@ -1010,7 +1138,7 @@
               <span>05 · 6-TRACK RADAR & WEB DATA INTERFACES</span>
             </div>
             <h2 class="bi-h2">监测赛道与网页数据接口</h2>
-            <p class="bi-sub">周期检索覆盖六个赛道。点选卡片查看中英文查询示例。下方接口展示首页数字、深析轮播、报告索引和订阅队列的更新规则。</p>
+            <p class="bi-sub">默认开六个赛道，各赛道允许零条结果。点选卡片查看日报中英文检索模板，运行时填入本期日期范围。下方接口展示首页数字、深析轮播、报告索引和订阅队列的更新规则。</p>
           </div>
         </div>
 
@@ -1045,10 +1173,10 @@
         </div>
 
         <div class="bi-write-order bi-reveal" aria-label="发布校验顺序">
-          <div class="bi-order-step"><strong>01 · 确认发布范围</strong><span>只带入已公开的历史文章与本次获批稿件。</span></div>
-          <div class="bi-order-step"><strong>02 · 隔离构建</strong><span>按发布范围处理首页内容，生成报告索引与离线镜像。</span></div>
-          <div class="bi-order-step"><strong>03 · 核对预览</strong><span>检查链接、图片和正文在 1440 与 390 像素宽度下的显示。</span></div>
-          <div class="bi-order-step"><strong>04 · 写入网站</strong><span>校验通过后逐次写入，失败时保留原站和待发布稿。</span></div>
+          <div class="bi-order-step"><strong>01 · 确认发布范围</strong><span>区分周期简讯、普通专题和指定深析，限定可以更新的首页内容。</span></div>
+          <div class="bi-order-step"><strong>02 · 合并展示字段</strong><span>按需更新清单中的分类、摘要和日期，保留历史记录。</span></div>
+          <div class="bi-order-step"><strong>03 · 构建索引</strong><span>扫描正式 Markdown，读取同名元数据，生成在线索引与离线镜像。</span></div>
+          <div class="bi-order-step"><strong>04 · 核对构建结果</strong><span>检查预期报告和数据文件，按发布范围核对四卡或轮播。</span></div>
         </div>
 
         <!-- Bottom CTA Band -->
@@ -1070,12 +1198,8 @@
     </section>
   </div>
 
-  <script src="data/reports.js?v=20261221d"></script>
-  <script src="data/daily_metrics.js?v=20261217a"></script>
-  <script src="data/featured_deep_dives.js?v=20261217a"></script>
-  <script src="bot-info.js?v=20261221e"></script>
-  <script src="dc-api.js?v=20261217a"></script>
-  <script src="app.js?v=20261221d"></script>
+  <script src="dc-api.js?v=20261224a"></script>
+  <script src="app.js?v=20261224b"></script>
 </body>
 
 </html>

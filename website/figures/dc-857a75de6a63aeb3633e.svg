@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="510" viewBox="0 0 1000 510" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif">
+<title>Voyager 邀请制准入与供给流程 · 公开流程</title><metadata>{&quot;kind&quot;:&quot;公开流程&quot;,&quot;refs&quot;:[&quot;Doc-08&quot;,&quot;Doc-10&quot;,&quot;Doc-11&quot;,&quot;Doc-21&quot;],&quot;rows&quot;:[[[&quot;账户团队或 Sales&quot;,&quot;既有合作通道直达&quot;],[&quot;Voyager 意向表单&quot;,&quot;工作邮箱+问题描述&quot;]],[[&quot;资格核验&quot;,&quot;资格+地域+定制预览条款&quot;]],[[&quot;直用 GPT-Ada&quot;,&quot;企业工作区，按 token 付费&quot;],[&quot;研究员并肩代跑&quot;,&quot;共建合作独有新能力&quot;]]],&quot;title&quot;:&quot;Voyager 邀请制准入与供给流程&quot;}</metadata>
+<rect width="1000" height="510" rx="22" fill="#f7f9fc"/>
+<rect x="34" y="33" width="7" height="32" rx="3" fill="#119380"/>
+<text x="56" y="60" font-size="32" font-weight="700" fill="#17344c">Voyager 邀请制准入与供给流程</text>
+<rect x="819" y="26" width="147" height="47" rx="23" fill="#203e56"/>
+<text x="892" y="58" font-size="24" text-anchor="middle" fill="white">公开流程</text>
+<rect x="34" y="100" width="457" height="94" rx="15" fill="#e2f4ef" stroke="#11675f" stroke-opacity=".22"/>
+<text x="262" y="137" text-anchor="middle" font-weight="650" font-size="28" fill="#11675f">账户团队或 Sales</text>
+<text x="262" y="173" text-anchor="middle" font-size="23" fill="#30495e">既有合作通道直达</text>
+<rect x="509" y="100" width="457" height="94" rx="15" fill="#e7effe" stroke="#2958a0" stroke-opacity=".22"/>
+<text x="737" y="137" text-anchor="middle" font-weight="650" font-size="28" fill="#2958a0">Voyager 意向表单</text>
+<text x="737" y="173" text-anchor="middle" font-size="23" fill="#30495e">工作邮箱+问题描述</text>
+<rect x="34" y="231" width="932" height="94" rx="15" fill="#e7effe" stroke="#2958a0" stroke-opacity=".22"/>
+<text x="500" y="268" text-anchor="middle" font-weight="650" font-size="28" fill="#2958a0">资格核验</text>
+<text x="500" y="304" text-anchor="middle" font-size="23" fill="#30495e">资格+地域+定制预览条款</text>
+<path d="M262 194v17M737 194v17M262 211H737M500 210v18m-6 -7l6 7 6 -7" fill="none" stroke="#597588" stroke-width="3" stroke-linejoin="round"/>
+<rect x="34" y="362" width="457" height="94" rx="15" fill="#e2f4ef" stroke="#11675f" stroke-opacity=".22"/>
+<text x="262" y="399" text-anchor="middle" font-weight="650" font-size="28" fill="#11675f">直用 GPT-Ada</text>
+<text x="262" y="435" text-anchor="middle" font-size="23" fill="#30495e">企业工作区，按 token 付费</text>
+<rect x="509" y="362" width="457" height="94" rx="15" fill="#e7effe" stroke="#2958a0" stroke-opacity=".22"/>
+<text x="737" y="399" text-anchor="middle" font-weight="650" font-size="28" fill="#2958a0">研究员并肩代跑</text>
+<text x="737" y="435" text-anchor="middle" font-size="23" fill="#30495e">共建合作独有新能力</text>
+<path d="M500 325v17M262 342H737M262 341v18m-6 -7l6 7 6 -7M737 341v18m-6 -7l6 7 6 -7" fill="none" stroke="#597588" stroke-width="3" stroke-linejoin="round"/>
+</svg>

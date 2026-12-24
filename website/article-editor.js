@@ -47,8 +47,9 @@
       img.addEventListener("error", () => img.replaceWith(document.createTextNode("图片未加载 · " + img.alt)), {once:true});
     });
     pane.querySelectorAll("a").forEach(a => {
-      if (a.getAttribute("href")?.startsWith("#brief-")) return;
-      if (a.getAttribute("href")?.startsWith("#/report/")) a.href = "./index.html" + a.getAttribute("href");
+      const href = a.getAttribute("href") || "";
+      if (href.startsWith("#brief-") || href.startsWith("#ref-")) return;
+      if (href.startsWith("#/report/")) a.href = "./index.html" + href;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
     });
@@ -202,6 +203,7 @@
       const switched = remote !== connected;
       catalog = reports;
       connected = remote;
+      window.DCSetReportsIndex?.(reports);
       list();
       refreshControls();
       if (!catalog.length) return notify("暂无可编辑的文章");

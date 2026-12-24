@@ -10,9 +10,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
-    rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221d" />
-  <link rel="stylesheet" href="admin.css?v=20261221d" />
+    rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Noto+Serif+SC:wght@400;500;600;700&display=swap"
+      rel="stylesheet" />
+  </noscript>
+  <link rel="stylesheet" href="styles.css?v=20261224a" />
+  <link rel="stylesheet" href="admin.css?v=20261223h" />
 </head>
 
 <body class="adm-body">
@@ -41,6 +46,7 @@
     <nav class="adm-jump" aria-label="后台导航">
       <a href="#adm-articles">文章管理</a><a href="#adm-overview">数据总览</a><a href="#adm-metrics">首页数字</a>
       <a href="#adm-featured">重点深析</a><a href="#adm-push">发布新稿</a><a href="#adm-queue">订阅队列</a>
+      <a href="#adm-feedback">系统反馈</a>
       <a href="./index.html" target="_blank" rel="noopener">打开知识库 ↗</a>
     </nav>
 
@@ -249,15 +255,26 @@
         <button id="adm-queue-clear" class="pill pill--ghost" type="button">清除当前列表</button>
       </div>
     </section>
+
+    <!-- 6. 系统反馈 -->
+    <section id="adm-feedback" class="adm-section">
+      <div class="adm-section-head">
+        <h2 class="section-heading section-heading--left">系统反馈</h2>
+        <span id="adm-feedback-status" class="adm-status"></span>
+      </div>
+      <hr class="hairline-rule" />
+      <ul id="adm-feedback-list" class="adm-queue-list"></ul>
+      <div class="adm-actions">
+        <button id="adm-feedback-export" class="pill pill--ghost" type="button">导出 JSON</button>
+        <button id="adm-feedback-clear" class="pill pill--ghost" type="button">清除当前列表</button>
+      </div>
+    </section>
   </main>
 
-  <script src="data/reports.js?v=20261221d"></script>
-  <script src="data/daily_metrics.js?v=20261221d"></script>
-  <script src="data/featured_deep_dives.js?v=20261221d"></script>
-  <script src="admin-api.js?v=20261221d"></script>
-  <script src="app.js?v=20261221d"></script>
-  <script src="article-editor.js?v=20261221d"></script>
-  <script src="admin.js?v=20261221d"></script>
+  <script src="admin-api.js?v=20261224a"></script>
+  <script src="app.js?v=20261224b"></script>
+  <script src="article-editor.js?v=20261224a"></script>
+  <script src="admin.js?v=20261223k"></script>
 </body>
 
 </html>

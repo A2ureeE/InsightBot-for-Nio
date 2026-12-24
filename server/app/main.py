@@ -8,6 +8,7 @@ from typing import AsyncIterator
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import config, db
@@ -24,8 +25,30 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="DC INSIGHT API", version="1.0.0", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=config.ALLOWED_HOSTS)
 register_exception_handlers(app)
+
+
+@app.middleware("http")
+async def static_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/api/") or response.status_code != 200:
+        return response
+    has_version = "v" in request.query_params
+    if path.startswith("/data/articles/") and path.endswith(".json") and has_version:
+        response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+    elif (path.endswith((".js", ".css")) and has_version) or path.startswith("/figures/"):
+        response.headers.setdefault("Cache-Control", "public, max-age=86400")
+    elif path in (
+        "/data/reports_index.json",
+        "/data/daily_metrics.json",
+        "/data/featured_deep_dives.json",
+        "/data/reports.json",
+    ):
+        response.headers.setdefault("Cache-Control", "no-cache")
+    return response
 
 
 @app.middleware("http")

@@ -39,6 +39,7 @@ class SlidingWindowLimiter:
 VOTE_LIMITER = SlidingWindowLimiter(limit=60, window_seconds=60)
 VIEW_LIMITER = SlidingWindowLimiter(limit=60, window_seconds=60)
 SUBSCRIPTION_LIMITER = SlidingWindowLimiter(limit=20, window_seconds=60)
+SYSTEM_FEEDBACK_LIMITER = SlidingWindowLimiter(limit=15, window_seconds=60)
 
 
 def require_admin(request: Request) -> None:

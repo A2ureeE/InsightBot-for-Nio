@@ -5,7 +5,10 @@
 (function () {
   "use strict";
 
-  const MOTIFS = ["ring", "grid", "bars", "frame"];
+  const MOTIFS = window.DCMotifs
+    ? window.DCMotifs.list
+    : ["ring", "grid", "bars", "frame", "radar", "wave", "orbit", "chip", "dial", "nodes", "stack", "steps"];
+  const MOTIF_LABELS = (window.DCMotifs && window.DCMotifs.labels) || {};
   const TRACKS = ["daily", "soc", "ai", "os", "oem", "health"];
 
   const state = {
@@ -13,6 +16,7 @@
     metrics: null,
     featured: [],
     queue: { exportedAt: "", type: "subscription_queue", items: [] },
+    feedback: { exportedAt: "", type: "system_feedback", items: [] },
   };
 
   function $(id) {
@@ -42,6 +46,9 @@
   }
 
   function renderMotif(type) {
+    if (window.DCMotifs && typeof window.DCMotifs.render === "function") {
+      return window.DCMotifs.render(type);
+    }
     if (type === "ring") return '<div class="motif-ring"></div>';
     if (type === "grid") {
       const cells = Array.from({ length: 30 }, (_, i) => {
@@ -56,7 +63,29 @@
         .map((h, i) => `<span style="height:${h}%" class="${i === 4 ? "accent" : ""}"></span>`)
         .join("")}</div>`;
     }
-    return '<div class="motif-frame">DC BOT</div>';
+    return `<svg class="motif-svg motif-frame" viewBox="0 0 144 104" fill="none" aria-hidden="true">
+      <rect class="frame-inner" x="26" y="24" width="92" height="56" fill="rgba(0,149,154,0.05)" stroke="rgba(5,11,39,0.2)" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <g stroke="rgba(5,11,39,0.28)" stroke-width="1.2" stroke-linecap="round">
+        <line x1="72" y1="20" x2="72" y2="28"/>
+        <line x1="72" y1="76" x2="72" y2="84"/>
+        <line x1="22" y1="52" x2="30" y2="52"/>
+        <line x1="114" y1="52" x2="122" y2="52"/>
+      </g>
+      <g class="frame-reticle-ring">
+        <circle cx="72" cy="52" r="14" stroke="rgba(56,134,239,0.68)" stroke-width="1.4" stroke-dasharray="6 4"/>
+        <line x1="72" y1="34" x2="72" y2="40" stroke="rgba(56,134,239,0.72)" stroke-width="1.3" stroke-linecap="round"/>
+        <line x1="72" y1="64" x2="72" y2="70" stroke="rgba(56,134,239,0.72)" stroke-width="1.3" stroke-linecap="round"/>
+        <line x1="54" y1="52" x2="60" y2="52" stroke="rgba(56,134,239,0.72)" stroke-width="1.3" stroke-linecap="round"/>
+        <line x1="84" y1="52" x2="90" y2="52" stroke="rgba(56,134,239,0.72)" stroke-width="1.3" stroke-linecap="round"/>
+      </g>
+      <circle class="frame-lock-halo" cx="72" cy="52" r="7" fill="rgba(0,149,154,0.16)"/>
+      <circle cx="72" cy="52" r="3" fill="#00959a"/>
+      <rect class="frame-pixel" x="113" y="24" width="5" height="5" fill="#3886ef"/>
+      <path class="frame-corner frame-corner--tl" d="M14 30 V14 H30" stroke="#00959a" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"/>
+      <path class="frame-corner frame-corner--tr" d="M114 14 H130 V30" stroke="#00959a" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"/>
+      <path class="frame-corner frame-corner--bl" d="M14 74 V90 H30" stroke="#00959a" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"/>
+      <path class="frame-corner frame-corner--br" d="M114 90 H130 V74" stroke="#00959a" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter"/>
+    </svg>`;
   }
 
   // 与 app.js findReportByMatch 同规则，但不做静默回退
@@ -195,7 +224,7 @@
             <label class="adm-label">motif</label>
             <select class="adm-input" data-field="motif">
               ${MOTIFS.map(
-                (m) => `<option value="${m}" ${item.motif === m ? "selected" : ""}>${m}</option>`
+                (m) => `<option value="${m}" ${item.motif === m ? "selected" : ""}>${escapeHtml(MOTIF_LABELS[m] || m)}</option>`
               ).join("")}
             </select>
           </div>
@@ -565,11 +594,90 @@
     await Promise.all([loadQueue(), loadOverview()]);
   }
 
+  /* ------------------------------ 6. 系统反馈 ------------------------------ */
+
+  function renderSystemFeedback() {
+    const list = $("adm-feedback-list");
+    if (!list) return;
+    const items = state.feedback.items || [];
+    list.innerHTML = items.length
+      ? items
+          .map(
+            (item) => `
+      <li class="adm-queue-item adm-feedback-item">
+        <div class="adm-feedback-body">
+          <div class="adm-feedback-head">
+            <span class="adm-queue-tag">${escapeHtml(item.category || "功能建议")}</span>
+            ${
+              item.contact
+                ? `<span class="adm-feedback-contact">${escapeHtml(item.contact)}</span>`
+                : ""
+            }
+            <span class="adm-queue-meta">${escapeHtml(item.createdAt || "")}</span>
+          </div>
+          <p class="adm-feedback-content">${escapeHtml(item.content)}</p>
+        </div>
+        <button type="button" class="adm-icon-btn adm-feedback-remove" data-delete-fb-id="${escapeHtml(
+          item.id
+        )}" aria-label="删除反馈">×</button>
+      </li>`
+          )
+          .join("")
+      : '<li class="adm-empty">暂无系统反馈。</li>';
+
+    list.querySelectorAll(".adm-feedback-remove").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const rawId = btn.dataset.deleteFbId;
+        const target = (state.feedback.items || []).find((item) => String(item.id) === String(rawId));
+        const id = target ? target.id : rawId;
+        if (!window.confirm("确认删除这条系统反馈？")) return;
+        btn.disabled = true;
+        const res = await window.AdminAPI.deleteSystemFeedback(id);
+        if (!res.ok) {
+          btn.disabled = false;
+          setStatus("adm-feedback-status", res.message || "删除失败", true);
+          return;
+        }
+        await loadSystemFeedback();
+      });
+    });
+  }
+
+  async function loadSystemFeedback() {
+    const res = await window.AdminAPI.getSystemFeedback();
+    if (!res.ok) {
+      setStatus("adm-feedback-status", res.message || "反馈读取失败", true);
+      $("adm-feedback-clear").disabled = true;
+      return;
+    }
+    $("adm-feedback-clear").disabled = false;
+    state.feedback = res.data || { exportedAt: new Date().toISOString(), type: "system_feedback", items: [] };
+    renderSystemFeedback();
+    setStatus(
+      "adm-feedback-status",
+      `${res.mode === "remote" ? "服务端反馈" : "本机反馈"} · ${state.feedback.items.length} 条 · ${nowClock()}`
+    );
+  }
+
+  async function clearSystemFeedback() {
+    if (!state.feedback.items?.length) return;
+    if (!window.confirm(`确认清除当前列表中的 ${state.feedback.items.length} 条系统反馈？`)) return;
+    const res = await window.AdminAPI.clearSystemFeedback(state.feedback);
+    if (!res.ok) {
+      await loadSystemFeedback();
+      setStatus("adm-feedback-status", res.message, true);
+      return;
+    }
+    state.feedback = { exportedAt: new Date().toISOString(), type: "system_feedback", items: [] };
+    renderSystemFeedback();
+    await loadSystemFeedback();
+  }
+
   /* ------------------------------ 初始化 ------------------------------ */
 
   async function refreshAll() {
     await loadPickerSource();
-    await Promise.all([loadOverview(), loadMetrics(), loadFeatured(), loadQueue()]);
+    await Promise.all([loadOverview(), loadMetrics(), loadFeatured(), loadQueue(), loadSystemFeedback()]);
   }
 
   function bindAction(button, action) {
@@ -635,6 +743,14 @@
       })
     );
     bindAction($("adm-queue-clear"), clearQueue);
+    $("adm-feedback-export")?.addEventListener("click", () =>
+      window.AdminAPI.exportJSON("system_feedback.json", {
+        exportedAt: state.feedback.exportedAt || new Date().toISOString(),
+        type: "system_feedback",
+        items: state.feedback.items || [],
+      })
+    );
+    bindAction($("adm-feedback-clear"), clearSystemFeedback);
     refreshAll();
   }
 

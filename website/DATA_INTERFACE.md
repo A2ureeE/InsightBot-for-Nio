@@ -22,12 +22,13 @@
 历史专题可在 reports_manifest.json 的 overrides 中按文件名或报告 ID 填入已核实的 priority。周期稿、未定级稿和旧 P2 文章不显示徽章。标题、栏目和重点深析轮播都不用于推测等级。
 
 ### 方式 A（推荐）：放 Markdown + 跑构建脚本
-1. 将新报告 `.md` 文件放入 `reports/YYYY-MM-DD/` 目录。
+1. 将新报告 `.md` 文件放入 `../DC_Bot_report/YYYY-MM-DD/` 目录（可通过 `DC_REPORTS_DIR` 或 `--reports-dir` 覆盖）。
 2. 执行：
    ```bash
    python3 website/build.py
    ```
-3. 自动扫描并生成 `website/data/reports.json`（及离线镜像 `reports.js`）。
+3. 自动扫描并生成 `website/data/reports.json`（及离线镜像 `reports.js`），同时拆分生成轻量首屏索引 `website/data/reports_index.json`（不含正文，附 `contentHash` 与 `contentFile`）及单篇正文文件 `website/data/articles/<sha256前16位>.json`，供前端按需加载与预取。
+4. 后端 `GET /api/reports/search?q=<关键词>` 支持服务端全文检索与正文片段预览；未接后端时前端自动回落至本地元数据检索并按需懒加载 `reports.json`。
 
 ### 方式 B：直接覆写/追加 `website/data/reports.json`
 每条报告对象格式：
@@ -76,7 +77,7 @@
   }
 }
 ```
-然后重新执行 `python3 website/build.py`（使用 `insight-publisher/scripts/publish_website.py build-and-verify --expected-files ...` 时会自动把新报告登记进 `publishedDates`）。
+然后重新执行 `python3 website/build.py`（使用 `../DC_Bot/insight-publisher/scripts/publish_website.py build-and-verify --expected-files ...` 时会自动把新报告登记进 `publishedDates`）。
 
 ---
 
@@ -98,14 +99,14 @@
   ]
 }
 ```
-- `motif` 可选：`ring` / `grid` / `bars` / `frame`
+- `motif` 可选（共 12 种）：`ring`（同心环）/ `grid`（点阵网格）/ `bars`（频谱柱状）/ `frame`（聚焦框）/ `radar`（雷达扫描）/ `wave`（脉冲波形）/ `orbit`（轨道节点）/ `chip`（芯片封装）/ `dial`（仪表刻度）/ `nodes`（拓扑网络）/ `stack`（架构叠层）/ `steps`（阶梯跃迁）
 - `reportMatch`：点击卡片后跳转匹配的报告关键词、文件名片段或报告 `id`
 
 ---
 
 ## 4. 重点深析轮播：`website/data/featured_deep_dives.json`
 
-**仅在用户通过 `【调研BOT】【深析】<文章标题>` 手动指定时更新**（日常日报与普通发布不自动覆写本文件），建议使用 `insight-publisher/scripts/publish_website.py upsert-featured` 置顶追加或替换：
+**仅在用户通过 `【调研BOT】【深析】<文章标题>` 手动指定时更新**（日常日报与普通发布不自动覆写本文件），建议使用 `../DC_Bot/insight-publisher/scripts/publish_website.py upsert-featured` 置顶追加或替换：
 ```json
 {
   "updatedAt": "2026-12-15",
@@ -148,3 +149,31 @@
   ]
 }
 ```
+
+---
+
+## 6. 系统反馈接口与导出格式：`system_feedback.json`
+
+读者在「快速检索、订阅与反馈」中切换至「系统反馈」模式，共用同一输入框提交对报告内容、检索体验、Bot 推送或界面的建议与问题。支持同源 FastAPI + SQLite 持久化，离线或静态托管时自动回落浏览器 `localStorage`（`dc_system_feedback_v1`），并支持导出 JSON：
+
+- 读者侧：`GET /api/system-feedback`、`POST /api/system-feedback`、`DELETE /api/system-feedback/{id}`
+- 管理侧（需 `X-Admin-Token`）：`GET /api/admin/system-feedback`、`GET /api/admin/system-feedback/export`、`DELETE /api/admin/system-feedback/{id}`
+
+导出格式：
+```json
+{
+  "exportedAt": "2026-12-23T08:00:00.000Z",
+  "type": "system_feedback",
+  "items": [
+    {
+      "id": 1,
+      "category": "功能建议",
+      "content": "希望能按车型对比座舱芯片方案",
+      "contact": "张三 / 飞书",
+      "status": "new",
+      "createdAt": "2026-12-23 16:00"
+    }
+  ]
+}
+```
+- `category` 可选值：`功能建议` | `内容质量` | `体验优化` | `问题反馈`

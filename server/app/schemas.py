@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 
 VoteType = Literal["up", "down"]
 SubscriptionType = Literal["专题研究", "专题跟进"]
+FeedbackCategory = Literal["功能建议", "内容质量", "体验优化", "问题反馈"]
 
 
 class VoteRequest(BaseModel):
@@ -17,6 +18,12 @@ class VoteRequest(BaseModel):
 class SubscriptionCreate(BaseModel):
     topic: str
     type: SubscriptionType = "专题研究"
+
+
+class SystemFeedbackCreate(BaseModel):
+    content: str
+    category: FeedbackCategory = "功能建议"
+    contact: str = ""
 
 
 class MetricItem(BaseModel):

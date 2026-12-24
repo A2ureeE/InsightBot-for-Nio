@@ -35,6 +35,17 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   created_at TEXT NOT NULL,
   UNIQUE (topic, client_id)
 );
+
+CREATE TABLE IF NOT EXISTS system_feedback (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  category   TEXT NOT NULL CHECK (category IN ('功能建议','内容质量','体验优化','问题反馈')),
+  content    TEXT NOT NULL,
+  contact    TEXT NOT NULL DEFAULT '',
+  status     TEXT NOT NULL DEFAULT 'new',
+  client_id  TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_system_feedback_client ON system_feedback(client_id, id);
 """
 
 _init_lock = threading.Lock()

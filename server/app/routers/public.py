@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from .. import security
 from ..errors import ApiError, envelope
-from ..schemas import SubscriptionCreate, VoteRequest
+from ..schemas import SubscriptionCreate, SystemFeedbackCreate, VoteRequest
 from ..services import reports as reports_service
 from ..services import stats as stats_service
 from ..services import subscriptions as subscriptions_service
+from ..services import system_feedback as system_feedback_service
 
 router = APIRouter(prefix="/api", tags=["public"])
 
@@ -19,6 +20,14 @@ router = APIRouter(prefix="/api", tags=["public"])
 def _ensure_report(report_id: str) -> None:
     if not reports_service.report_exists(report_id):
         raise ApiError(404, "report_not_found", "报告不存在")
+
+
+@router.get("/reports/search")
+def search_reports(
+    q: str = Query(..., min_length=1, max_length=120),
+    limit: int = Query(50, ge=1, le=100),
+) -> Dict[str, Any]:
+    return envelope(data=reports_service.search_reports(q, limit))
 
 
 @router.get("/reports/{report_id}/feedback")
@@ -68,3 +77,31 @@ def remove_subscription(
     security.SUBSCRIPTION_LIMITER.check(client_id)
     cleaned = subscriptions_service.clean_topic(topic)
     return envelope(data=subscriptions_service.remove(client_id, cleaned))
+
+
+@router.get("/system-feedback")
+def get_system_feedback(client_id: str = Depends(security.client_id_dep)) -> Dict[str, Any]:
+    return envelope(data=system_feedback_service.list_for_client(client_id))
+
+
+@router.post("/system-feedback", dependencies=[Depends(security.require_same_origin)])
+def add_system_feedback(
+    body: SystemFeedbackCreate,
+    client_id: str = Depends(security.client_id_dep),
+) -> Dict[str, Any]:
+    security.SYSTEM_FEEDBACK_LIMITER.check(client_id)
+    content = system_feedback_service.clean_content(body.content)
+    contact = system_feedback_service.clean_contact(body.contact)
+    return envelope(
+        data=system_feedback_service.add(client_id, body.category, content, contact),
+        message="感谢反馈，已提交",
+    )
+
+
+@router.delete("/system-feedback/{feedback_id}", dependencies=[Depends(security.require_same_origin)])
+def remove_system_feedback(
+    feedback_id: int,
+    client_id: str = Depends(security.client_id_dep),
+) -> Dict[str, Any]:
+    security.SYSTEM_FEEDBACK_LIMITER.check(client_id)
+    return envelope(data=system_feedback_service.remove_for_client(client_id, feedback_id))

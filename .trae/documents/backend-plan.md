@@ -2,25 +2,25 @@
 
 ## 1. 目标与范围
 
-为纯静态站点 `website/` 补齐「预留后端」，并把 [admin-console-plan.md](file:///Users/azure.zhang/Desktop/work/DC_techreport/.trae/documents/admin-console-plan.md) 中**尚未落地**的后台前端一并补齐，使以下能力真正跨用户生效：
+为纯静态站点 `website/` 补齐「预留后端」，并把 [admin-console-plan.md](admin-console-plan.md) 中**尚未落地**的后台前端一并补齐，使以下能力真正跨用户生效：
 
 | 能力 | 现状 | 目标 |
 |---|---|---|
-| 文章赞/踩 | 仅本机 `localStorage["dc_report_feedback_v1"]`（[app.js](file:///Users/azure.zhang/Desktop/work/DC_techreport/website/app.js#L1239-L1289)） | 服务端按 `report_id` 聚合，跨用户可见 |
+| 文章赞/踩 | 仅本机 `localStorage["dc_report_feedback_v1"]`（[app.js](../../website/app.js#L1239-L1289)） | 服务端按 `report_id` 聚合，跨用户可见 |
 | 文章访问量 | 无埋点（计划文档 L28 只留展示位） | 阅读页上报，服务端计数 |
-| 订阅队列 | 仅本机 `localStorage["dc_subscription_queue_v1"]`（[app.js](file:///Users/azure.zhang/Desktop/work/DC_techreport/website/app.js#L568-L637)） | 入库，后台可查、可导出给 Bot |
+| 订阅队列 | 仅本机 `localStorage["dc_subscription_queue_v1"]`（[app.js](../../website/app.js#L568-L637)） | 入库，后台可查、可导出给 Bot |
 | 首页 4 个关键数字 | 只能手改 `data/daily_metrics.json` | 后台编辑 → 校验 → 落盘 → 镜像刷新 |
 | 重点深析轮播 | 只能跑 `publish_website.py upsert-featured` | 后台选择/编辑 → 校验 → 落盘 |
 | 手动推送文章 | 只能手放 `reports/` + 跑 `build.py` | 后台表单 → 落盘 `reports/` → 构建校验 |
 | 后台页面 | **不存在**（全仓仅计划 md） | 补建 `admin.html / admin-api.js / admin.js / admin.css` |
 
-**明确不做**（避免过度设计）：全文搜索仍走前端内存检索（29 篇 / `reports.json` 487K 完全够用）；不做读者登录/注册/评论；不做订阅队列自动喂给 Bot（只提供导出接口，格式沿用 [DATA_INTERFACE.md](file:///Users/azure.zhang/Desktop/work/DC_techreport/website/DATA_INTERFACE.md) 第 5 节）。
+**明确不做**（避免过度设计）：全文搜索仍走前端内存检索（29 篇 / `reports.json` 487K 完全够用）；不做读者登录/注册/评论；不做订阅队列自动喂给 Bot（只提供导出接口，格式沿用 [DATA_INTERFACE.md](../../website/DATA_INTERFACE.md) 第 5 节）。
 
 ## 2. 现状关键事实（实现必须对齐）
 
-- 数据加载双模：`index.html` L1321-1325 用 `<script>` 注入 `window.__DC_REPORTS__ / __DC_DAILY_METRICS__ / __DC_FEATURED__`；HTTP 下 [app.js](file:///Users/azure.zhang/Desktop/work/DC_techreport/website/app.js#L245-L259) 与 [app.js](file:///Users/azure.zhang/Desktop/work/DC_techreport/website/app.js#L1294-L1324) 再 `fetch("data/*.json", {cache:"no-store"})` 覆盖；`file:` 协议直接 return。**改造必须保留这一离线兜底**。
-- [build.py](file:///Users/azure.zhang/Desktop/work/DC_techreport/website/build.py#L105-L226) 会**整体重写** `data/reports.json` + `reports.js`，并把 `daily_metrics.json` / `featured_deep_dives.json` 镜像成 `.js`（不覆盖 JSON）。后端不得手写 `reports.json`。
-- [publish_website.py](file:///Users/azure.zhang/Desktop/work/DC_techreport/insight-publisher/scripts/publish_website.py) 已实现全部契约校验：`VALID_TRACKS`(L26)、`VALID_MOTIFS`(L27)、`find_report_exact`(L148-160，与前端 `findReportByMatch` 同规则但**无静默回退**)、`stamp_published_dates`(L172-196)、`cmd_merge_manifest`(L512)、`cmd_upsert_featured`(L570)、`cmd_build_and_verify`(L685)。后端**复用它，不重写校验**。
+- 数据加载双模：`index.html` L1321-1325 用 `<script>` 注入 `window.__DC_REPORTS__ / __DC_DAILY_METRICS__ / __DC_FEATURED__`；HTTP 下 [app.js](../../website/app.js#L245-L259) 与 [app.js](../../website/app.js#L1294-L1324) 再 `fetch("data/*.json", {cache:"no-store"})` 覆盖；`file:` 协议直接 return。**改造必须保留这一离线兜底**。
+- [build.py](../../website/build.py#L105-L226) 会**整体重写** `data/reports.json` + `reports.js`，并把 `daily_metrics.json` / `featured_deep_dives.json` 镜像成 `.js`（不覆盖 JSON）。后端不得手写 `reports.json`。
+- [publish_website.py](../../../DC_Bot/insight-publisher/scripts/publish_website.py) 已实现全部契约校验：`VALID_TRACKS`(L26)、`VALID_MOTIFS`(L27)、`find_report_exact`(L148-160，与前端 `findReportByMatch` 同规则但**无静默回退**)、`stamp_published_dates`(L172-196)、`cmd_merge_manifest`(L512)、`cmd_upsert_featured`(L570)、`cmd_build_and_verify`(L685)。后端**复用它，不重写校验**。
 - `build-and-verify` 的硬护栏（改动前端时不可破坏）：`index.html` 的 `<meta name="referrer" content="no-referrer">`、`app.js` 的 `referrerpolicy="no-referrer"` 与 `reader-img-fallback`（L199-230 `verify_frontend_image_guardrails`）。
 - `scope="full"` 会硬校验 `daily_metrics.sourceReport` 必须是周期汇总报告（L783-794）；后台手动编辑四个 Box 时**不能**用 `full`，用 `scope="single"`（此时 items 必填字段 / motif 枚举 / reportMatch 命中仍按 error 校验，L797-805）。
 - 运行环境：Python 3.13.9，**未安装** fastapi/uvicorn；Node 22 可用但不用。工作区非 git 仓库。
@@ -132,9 +132,9 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 
 ### 6.2 `website/app.js` 最小侵入改动（保留 localStorage 兜底）
 
-- [app.js](file:///Users/azure.zhang/Desktop/work/DC_techreport/website/app.js#L1236-L1289) 反馈区：`renderReaderFeedback(id)` 打开文章时先渲染本地值，再 `DCApi.getFeedback(id)` 用服务端 `{up,down,myVote}` 覆盖；`voteReaderFeedback(type)` 保持本地乐观更新后调 `DCApi.vote()`，成功则用返回值校正，失败保留本地结果。
-- [app.js](file:///Users/azure.zhang/Desktop/work/DC_techreport/website/app.js#L1169) `showReader()` 末尾追加 `DCApi.trackView(report.id)`（仅 HTTP 协议）。
-- [app.js](file:///Users/azure.zhang/Desktop/work/DC_techreport/website/app.js#L568-L637) 订阅队列：`loadQueue()` 启动时以服务端列表为准覆盖本地（同源时）；`addToQueue` / 移除 / 清空 同步调用 `DCApi`；导出 JSON 逻辑不变。
+- [app.js](../../website/app.js#L1236-L1289) 反馈区：`renderReaderFeedback(id)` 打开文章时先渲染本地值，再 `DCApi.getFeedback(id)` 用服务端 `{up,down,myVote}` 覆盖；`voteReaderFeedback(type)` 保持本地乐观更新后调 `DCApi.vote()`，成功则用返回值校正，失败保留本地结果。
+- [app.js](../../website/app.js#L1169) `showReader()` 末尾追加 `DCApi.trackView(report.id)`（仅 HTTP 协议）。
+- [app.js](../../website/app.js#L568-L637) 订阅队列：`loadQueue()` 启动时以服务端列表为准覆盖本地（同源时）；`addToQueue` / 移除 / 清空 同步调用 `DCApi`；导出 JSON 逻辑不变。
 - `index.html` L1321-1325 脚本顺序追加 `<script src="dc-api.js?v=...">`（放在 `app.js` 之前）。
 - **禁止删除** `referrerpolicy="no-referrer"`、`reader-img-fallback`、`<meta name="referrer" content="no-referrer">`。
 
@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 - `admin-api.js`：`window.AdminAPI` 按计划文档 L39-49 实现，`config.baseUrl=""`（同源）、`config.token` 存 `sessionStorage`；保留 remote → local 草稿（`dc_admin_overrides_v1`）→ `data/*.json` 三级降级，后端不可达时后台仍可用。
 - `admin.html`：脚本顺序 `data/reports.js` → `data/daily_metrics.js` → `data/featured_deep_dives.js` → `admin-api.js` → `admin.js`，**不加载 `app.js`**；页头 `#adm-mode-badge` 根据 `AdminAPI` 探测结果显示「已连接后端」或「本地草稿 · 未发布」。
 - 五个区块按计划文档 L28-32：数据总览（真实赞/踩/访问量，不再渲染 `—`）、四个数据 Box 编辑 + 实时预览、精华选择与推送、手动推送文章、订阅队列（改为读服务端，保留导出）。
-- `admin.css`：只增量新增，token 全部取自 [styles.css](file:///Users/azure.zhang/Desktop/work/DC_techreport/website/styles.css#L6-L48)（`--cobalt` 现为 `#00959a`，`--sand-*`、`--rule`、`--chip-bg`、`--font-mono`、`--gutter`）。
+- `admin.css`：只增量新增，token 全部取自 [styles.css](../../website/styles.css#L6-L48)（`--cobalt` 现为 `#00959a`，`--sand-*`、`--rule`、`--chip-bg`、`--font-mono`、`--gutter`）。
 - 入口与鉴权：不在 `index.html` 加链接（沿用计划文档决策）；token 在页面顶部输入框填写。
 
 ## 7. 鉴权与安全
