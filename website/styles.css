@@ -4398,6 +4398,7 @@ body.is-lightbox-open {
 }
 
 .reader-lightbox-img {
+  flex: none;
   display: block;
   max-width: min(92vw, 1440px);
   max-height: calc(100vh - 156px);
@@ -4410,13 +4411,10 @@ body.is-lightbox-open {
   cursor: zoom-out;
   user-select: none;
   -webkit-user-drag: none;
-  transform-origin: center center;
-  will-change: transform, opacity;
-  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  transition: opacity 0.2s ease;
 }
 
 .reader-lightbox:not(.is-open) .reader-lightbox-img {
-  transform: scale(0.95);
   opacity: 0;
 }
 
@@ -4431,7 +4429,6 @@ body.is-lightbox-open {
 
 .reader-lightbox-img.is-dragging {
   cursor: grabbing;
-  transition: none;
 }
 
 .reader-lightbox-caption {
