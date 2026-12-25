@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="no-referrer" />
-  <title>DC INSIGHT — Admin Console</title>
+  <title>DC INSIGHT — 运营管理台</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -17,264 +17,588 @@
       rel="stylesheet" />
   </noscript>
   <link rel="stylesheet" href="styles.css?v=20261224a" />
-  <link rel="stylesheet" href="admin.css?v=20261223h" />
+  <link rel="stylesheet" href="admin.css?v=20261225a" />
 </head>
 
 <body class="adm-body">
-  <header class="adm-header">
-    <div class="adm-header-left">
-      <span class="brand-lockup">
-        <span class="brand-square"></span>
-        <span>DC INSIGHT</span>
-      </span>
-      <span class="eyebrow">
-        <span class="eyebrow-dot eyebrow-dot--cobalt"></span>
-        ADMIN CONSOLE
-      </span>
-      <span id="adm-mode-badge" class="adm-badge adm-badge--warn">本地草稿 · 未发布</span>
+  <div class="adm-shell">
+    <!-- 左侧固定导航栏 -->
+    <aside class="adm-sidebar" aria-label="后台主导航">
+      <div class="adm-brand">
+        <span class="brand-lockup adm-brand-lockup">
+          <span class="brand-square adm-brand-square"></span>
+          <span>DC INSIGHT</span>
+        </span>
+        <span class="adm-brand-sub">ADMIN CONSOLE</span>
+      </div>
+
+      <nav class="adm-nav" aria-label="后台模块导航">
+        <a class="adm-nav-item is-active" href="#adm-overview" data-tab="adm-overview" aria-current="page">
+          <svg class="adm-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="2.5" width="6.5" height="6.5" rx="1.5" />
+            <rect x="11" y="2.5" width="6.5" height="4.5" rx="1.5" />
+            <rect x="11" y="9" width="6.5" height="8.5" rx="1.5" />
+            <rect x="2.5" y="11" width="6.5" height="6.5" rx="1.5" />
+          </svg>
+          <span class="adm-nav-text">数据看板</span>
+        </a>
+        <a class="adm-nav-item" href="#adm-articles" data-tab="adm-articles">
+          <svg class="adm-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 3.5h8.5L16 7v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" />
+            <path d="M12 3.5V7h3.5M6.5 10.5h7M6.5 13.5h4.5" />
+          </svg>
+          <span class="adm-nav-text">文章管理</span>
+          <span id="adm-nav-badge-articles" class="adm-nav-badge">—</span>
+        </a>
+        <a class="adm-nav-item" href="#adm-metrics" data-tab="adm-metrics">
+          <svg class="adm-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 16.5h14" />
+            <rect x="4" y="9.5" width="2.8" height="4.5" rx="0.6" />
+            <rect x="8.6" y="5" width="2.8" height="9" rx="0.6" />
+            <rect x="13.2" y="7.5" width="2.8" height="6.5" rx="0.6" />
+          </svg>
+          <span class="adm-nav-text">首页关键数字</span>
+        </a>
+        <a class="adm-nav-item" href="#adm-featured" data-tab="adm-featured">
+          <svg class="adm-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m10 2.5 2.25 4.56 5.03.73-3.64 3.55.86 5.01L10 14l-4.5 2.35.86-5.01-3.64-3.55 5.03-.73L10 2.5Z" />
+          </svg>
+          <span class="adm-nav-text">重点深析推送</span>
+        </a>
+        <a class="adm-nav-item" href="#adm-push" data-tab="adm-push">
+          <svg class="adm-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 13V3.5M10 3.5 6.5 7M10 3.5 13.5 7" />
+            <path d="M3.5 12.5v3a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-3" />
+          </svg>
+          <span class="adm-nav-text">发布新文章</span>
+        </a>
+        <a class="adm-nav-item" href="#adm-queue" data-tab="adm-queue">
+          <svg class="adm-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h8.5" />
+            <circle cx="15" cy="14.5" r="1.7" />
+          </svg>
+          <span class="adm-nav-text">订阅队列</span>
+          <span id="adm-nav-badge-queue" class="adm-nav-badge">0</span>
+        </a>
+        <a class="adm-nav-item" href="#adm-feedback" data-tab="adm-feedback">
+          <svg class="adm-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 4h12a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 16 14H8.5L4.5 17v-3H4a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 4 4Z" />
+            <path d="M6.5 8h7M6.5 10.7h4.5" />
+          </svg>
+          <span class="adm-nav-text">系统反馈</span>
+          <span id="adm-nav-badge-feedback" class="adm-nav-badge">0</span>
+        </a>
+      </nav>
+
+      <div class="adm-sidebar-footer">
+        <button id="adm-refresh-all" class="adm-sidebar-btn" type="button">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6" />
+            <path d="M16.5 3.5v3.2h-3.2" />
+          </svg>
+          <span>刷新全部数据</span>
+        </button>
+        <a class="adm-sidebar-link" href="./index.html" target="_blank" rel="noopener">
+          <span>打开知识库</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- 右侧主工作区 -->
+    <div class="adm-shell-main">
+      <header class="adm-topbar">
+        <div class="adm-topbar-left">
+          <h1 id="adm-topbar-title" class="adm-topbar-title">数据看板</h1>
+          <span id="adm-mode-badge" class="adm-badge adm-badge--warn">本地草稿 · 未发布</span>
+        </div>
+        <div class="adm-topbar-right">
+          <label class="adm-token-label" for="adm-token-input">管理员令牌</label>
+          <input id="adm-token-input" class="adm-input adm-input--token" type="password" autocomplete="off"
+            placeholder="留空 = 仅本地预览" />
+          <button id="adm-token-save" class="adm-btn adm-btn--primary adm-btn--sm" type="button">连接后台</button>
+          <span id="adm-token-status" class="adm-status" role="status" aria-live="polite"></span>
+        </div>
+      </header>
+
+      <main class="adm-main">
+        <!-- 1. 数据看板（默认首屏） -->
+        <section id="adm-overview" class="adm-section" aria-labelledby="adm-overview-heading">
+          <div class="adm-section-head">
+            <div>
+              <h2 id="adm-overview-heading" class="adm-section-title">运营与内容数据总览</h2>
+              <p class="adm-section-desc">实时汇总报告产出规模、赛道结构、读者互动与待处理队列。</p>
+            </div>
+            <span id="adm-overview-status" class="adm-status" role="status" aria-live="polite"></span>
+          </div>
+
+          <!-- Row 1: 6 张 KPI 卡片 -->
+          <div class="adm-kpi-grid">
+            <div class="adm-kpi-card adm-kpi-card--teal">
+              <div class="adm-kpi-top">
+                <span class="adm-kpi-label">报告总数</span>
+                <span class="adm-kpi-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4.5 3h8l3 3v11a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+                    <path d="M7 9.5h6M7 13h4" />
+                  </svg>
+                </span>
+              </div>
+              <strong id="adm-stat-reports" class="adm-kpi-value">—</strong>
+              <span id="adm-stat-reports-sub" class="adm-kpi-sub">正在统计等级分布…</span>
+            </div>
+
+            <div class="adm-kpi-card adm-kpi-card--blue">
+              <div class="adm-kpi-top">
+                <span class="adm-kpi-label">累计访问量</span>
+                <span class="adm-kpi-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 10s3-5.5 8-5.5 8 5.5 8 5.5-3 5.5-8 5.5S2 10 2 10Z" />
+                    <circle cx="10" cy="10" r="2.3" />
+                  </svg>
+                </span>
+              </div>
+              <strong id="adm-stat-views" class="adm-kpi-value">—</strong>
+              <span id="adm-stat-views-sub" class="adm-kpi-sub">连接后台查看实时浏览</span>
+            </div>
+
+            <div class="adm-kpi-card adm-kpi-card--emerald">
+              <div class="adm-kpi-top">
+                <span class="adm-kpi-label">读者评价</span>
+                <span id="adm-stat-approval" class="adm-kpi-pill">好评率 —</span>
+              </div>
+              <div class="adm-kpi-pair">
+                <div>
+                  <strong id="adm-stat-up" class="adm-kpi-value">—</strong>
+                  <span class="adm-kpi-mini-label">赞</span>
+                </div>
+                <span class="adm-kpi-divider" aria-hidden="true"></span>
+                <div>
+                  <strong id="adm-stat-down" class="adm-kpi-value adm-kpi-value--muted">—</strong>
+                  <span class="adm-kpi-mini-label">踩</span>
+                </div>
+              </div>
+              <div class="adm-kpi-bar" aria-hidden="true">
+                <div id="adm-stat-approval-bar" class="adm-kpi-bar-fill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="adm-kpi-card adm-kpi-card--indigo">
+              <div class="adm-kpi-top">
+                <span class="adm-kpi-label">内容总规模</span>
+                <span class="adm-kpi-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 5h14M3 10h10M3 15h14" />
+                  </svg>
+                </span>
+              </div>
+              <strong id="adm-stat-chars" class="adm-kpi-value">—</strong>
+              <span id="adm-stat-chars-sub" class="adm-kpi-sub">统计字数与信源中…</span>
+            </div>
+
+            <button type="button" class="adm-kpi-card adm-kpi-card--amber adm-kpi-card--link" data-jump-tab="adm-queue">
+              <div class="adm-kpi-top">
+                <span class="adm-kpi-label">订阅队列</span>
+                <span class="adm-kpi-link-hint">处理 →</span>
+              </div>
+              <strong id="adm-stat-queue" class="adm-kpi-value">—</strong>
+              <span id="adm-stat-queue-sub" class="adm-kpi-sub">待调研专题主题</span>
+            </button>
+
+            <button type="button" class="adm-kpi-card adm-kpi-card--cyan adm-kpi-card--link" data-jump-tab="adm-feedback">
+              <div class="adm-kpi-top">
+                <span class="adm-kpi-label">系统反馈</span>
+                <span class="adm-kpi-link-hint">查看 →</span>
+              </div>
+              <strong id="adm-stat-feedback" class="adm-kpi-value">—</strong>
+              <span id="adm-stat-feedback-sub" class="adm-kpi-sub">读者建议与问题</span>
+            </button>
+          </div>
+
+          <!-- Row 2: 主图表双栏 -->
+          <div class="adm-charts-primary">
+            <div class="adm-card adm-chart-card">
+              <div class="adm-card-head">
+                <div>
+                  <h3 class="adm-card-title">每日产出与访问趋势</h3>
+                  <p id="adm-trend-subtitle" class="adm-card-sub">按报告日期统计 P0、P1 与日报篇数</p>
+                </div>
+                <div class="adm-seg" role="tablist" aria-label="趋势维度">
+                  <button type="button" class="adm-seg-btn is-active" data-trend-mode="count" aria-pressed="true">篇数</button>
+                  <button type="button" class="adm-seg-btn" data-trend-mode="chars" aria-pressed="false">字数</button>
+                  <button type="button" class="adm-seg-btn" data-trend-mode="views" aria-pressed="false">访问</button>
+                </div>
+              </div>
+              <div id="adm-chart-trend" class="adm-chart-body"></div>
+            </div>
+
+            <div class="adm-card adm-chart-card">
+              <div class="adm-card-head">
+                <div>
+                  <h3 class="adm-card-title">赛道与等级分布</h3>
+                  <p id="adm-donut-subtitle" class="adm-card-sub">按技术赛道汇总内容占比</p>
+                </div>
+                <div class="adm-seg" role="tablist" aria-label="分布维度">
+                  <button type="button" class="adm-seg-btn is-active" data-donut-mode="track" aria-pressed="true">赛道</button>
+                  <button type="button" class="adm-seg-btn" data-donut-mode="priority" aria-pressed="false">等级</button>
+                </div>
+              </div>
+              <div id="adm-chart-donut" class="adm-chart-body"></div>
+            </div>
+          </div>
+
+          <!-- Row 3: 洞察三联看板 -->
+          <div class="adm-charts-secondary">
+            <div class="adm-card adm-chart-card">
+              <div class="adm-card-head adm-card-head--stack">
+                <div>
+                  <h3 class="adm-card-title">热门与深度排行 Top 8</h3>
+                  <p class="adm-card-sub">点击条目可直接进入在线编辑</p>
+                </div>
+                <div class="adm-seg adm-seg--compact" role="tablist" aria-label="排行维度">
+                  <button type="button" class="adm-seg-btn" data-rank-mode="views" aria-pressed="false">访问</button>
+                  <button type="button" class="adm-seg-btn" data-rank-mode="up" aria-pressed="false">点赞</button>
+                  <button type="button" class="adm-seg-btn" data-rank-mode="chars" aria-pressed="false">字数</button>
+                  <button type="button" class="adm-seg-btn" data-rank-mode="sources" aria-pressed="false">信源</button>
+                </div>
+              </div>
+              <div id="adm-chart-ranking" class="adm-chart-body"></div>
+            </div>
+
+            <div class="adm-card adm-chart-card">
+              <div class="adm-card-head">
+                <div>
+                  <h3 class="adm-card-title">内容深度与配置健康度</h3>
+                  <p class="adm-card-sub">阅读时长分布、体量对比与首页命中校验</p>
+                </div>
+              </div>
+              <div id="adm-chart-depth" class="adm-chart-body"></div>
+            </div>
+
+            <div class="adm-card adm-chart-card">
+              <div class="adm-card-head">
+                <div>
+                  <h3 class="adm-card-title">互动与待办雷达</h3>
+                  <p class="adm-card-sub">读者评价、订阅类型与反馈分类汇总</p>
+                </div>
+              </div>
+              <div id="adm-chart-ops" class="adm-chart-body"></div>
+            </div>
+          </div>
+
+          <!-- Row 4: 增强数据明细表 -->
+          <div class="adm-card adm-table-card">
+            <div class="adm-table-toolbar">
+              <div class="adm-table-toolbar-left">
+                <h3 class="adm-card-title">文章数据明细</h3>
+                <span id="adm-table-count" class="adm-count-chip">0 / 0</span>
+              </div>
+              <div class="adm-table-controls">
+                <input id="adm-table-search" class="adm-input adm-input--sm adm-table-search" type="search"
+                  placeholder="搜索标题、分类或日期…" aria-label="搜索明细表" />
+                <select id="adm-table-track" class="adm-input adm-input--sm" aria-label="按赛道筛选">
+                  <option value="">全部赛道</option>
+                  <option value="ai">端侧与大模型</option>
+                  <option value="oem">整车与OTA</option>
+                  <option value="soc">芯片与舱驾</option>
+                  <option value="os">OS与中间件</option>
+                  <option value="daily">技术洞察日报</option>
+                  <option value="health">车载健康专题</option>
+                </select>
+                <select id="adm-table-priority" class="adm-input adm-input--sm" aria-label="按等级筛选">
+                  <option value="">全部等级</option>
+                  <option value="P0">P0</option>
+                  <option value="P1">P1</option>
+                  <option value="other">日报 / 其他</option>
+                </select>
+                <select id="adm-table-sort" class="adm-input adm-input--sm" aria-label="排序方式">
+                  <option value="date_desc">按日期最新</option>
+                  <option value="views_desc">按访问量最高</option>
+                  <option value="up_desc">按点赞最多</option>
+                  <option value="chars_desc">按字数最多</option>
+                  <option value="sources_desc">按信源最多</option>
+                </select>
+              </div>
+            </div>
+            <div class="adm-table-wrap">
+              <table class="adm-table">
+                <thead>
+                  <tr>
+                    <th class="col-title">文章标题</th>
+                    <th>赛道 / 分类</th>
+                    <th>发布日期</th>
+                    <th class="num">字数 / 时长</th>
+                    <th class="num">赞 / 踩</th>
+                    <th class="num">访问量</th>
+                    <th class="col-act">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="adm-stats-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. 文章管理 -->
+        <section id="adm-articles" class="adm-section" aria-labelledby="adm-article-heading" hidden>
+          <div class="adm-section-head">
+            <div>
+              <h2 id="adm-article-heading" class="adm-section-title">文章管理</h2>
+              <p class="adm-section-desc">在线检索、下载原稿、上传修改稿或实时预览并发布更新。</p>
+            </div>
+            <span id="adm-article-status" class="adm-status" role="status" aria-live="polite">正在载入文章…</span>
+          </div>
+
+          <div class="adm-card edit-workspace">
+            <div class="edit-catalog">
+              <div class="edit-catalog-head">
+                <label class="adm-label" for="edit-search">已发布文章</label>
+                <span id="edit-count" class="adm-count-chip"></span>
+              </div>
+              <input class="adm-input adm-input--sm" type="search" id="edit-search" placeholder="搜索标题、文件名、日期或等级" />
+              <div id="edit-list" class="edit-list" aria-label="文章列表"></div>
+            </div>
+            <div class="edit-panel">
+              <p id="edit-placeholder" class="adm-empty">从左侧选择一篇文章即可下载原稿或在线编辑。</p>
+              <div id="edit-current" hidden>
+                <div class="edit-heading">
+                  <h3 id="edit-title"></h3>
+                  <a id="edit-open" class="adm-btn adm-btn--ghost adm-btn--sm" target="_blank" rel="noopener">阅读页 ↗</a>
+                </div>
+                <div id="edit-file" class="edit-meta"></div>
+                <div class="edit-tools">
+                  <button type="button" id="edit-download" class="adm-btn adm-btn--ghost adm-btn--sm">↓ 下载原稿</button>
+                  <button type="button" id="edit-upload" class="adm-btn adm-btn--ghost adm-btn--sm">↑ 上传修改稿</button>
+                  <input type="file" id="edit-upload-file" accept=".md,.markdown,text/markdown" hidden />
+                  <button type="button" id="edit-export" class="adm-btn adm-btn--ghost adm-btn--sm">导出草稿</button>
+                  <button type="button" id="edit-reload" class="adm-btn adm-btn--ghost adm-btn--sm">重新载入原稿</button>
+                </div>
+                <div class="edit-mode">
+                  <button type="button" id="edit-write" aria-pressed="true">编辑 Markdown</button>
+                  <button type="button" id="edit-preview" aria-pressed="false">预览效果</button>
+                  <span id="edit-length"></span>
+                </div>
+                <textarea id="edit-content" aria-label="文章 Markdown 正文" spellcheck="false"></textarea>
+                <article id="edit-rendered" class="reader-prose" hidden></article>
+                <div class="edit-bottom">
+                  <span id="edit-hint">上传只会载入草稿。确认发布后，原链接会显示 UPDATED。</span>
+                  <button type="button" id="edit-save" class="adm-btn adm-btn--primary" disabled>发布更新</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 首页四个关键数字 -->
+        <section id="adm-metrics" class="adm-section" aria-labelledby="adm-metrics-heading" hidden>
+          <div class="adm-section-head">
+            <div>
+              <h2 id="adm-metrics-heading" class="adm-section-title">首页四个关键数字</h2>
+              <p class="adm-section-desc">编辑首页 Hero 下方的 4 张核心数据卡片，并实时预览与首页 1:1 一致的效果。</p>
+            </div>
+            <span id="adm-metrics-status" class="adm-status" role="status" aria-live="polite"></span>
+          </div>
+
+          <div class="adm-card">
+            <div class="adm-grid-2">
+              <div class="adm-field adm-field--mb0">
+                <label class="adm-label" for="adm-metrics-date">统计日期</label>
+                <input id="adm-metrics-date" class="adm-input" type="date" placeholder="YYYY-MM-DD" />
+              </div>
+              <div class="adm-field adm-field--mb0">
+                <label class="adm-label" for="adm-metrics-source">来源报告</label>
+                <input id="adm-metrics-source" class="adm-input" type="text" placeholder="来源报告文件名" />
+              </div>
+            </div>
+          </div>
+
+          <div class="adm-card">
+            <div class="adm-card-head">
+              <div>
+                <h3 class="adm-card-title">首页卡片实时预览</h3>
+                <p class="adm-card-sub">浅瓷底样式与主站保持一致，修改下方字段即时更新。</p>
+              </div>
+            </div>
+            <div id="adm-metrics-preview" class="adm-metrics-preview"></div>
+          </div>
+
+          <div id="adm-metrics-editors" class="adm-metrics-editors"></div>
+
+          <div class="adm-card adm-action-bar">
+            <span class="adm-action-hint">保存前会自动校验 4 项字段完整且 `reportMatch` 命中报告库。</span>
+            <div class="adm-actions">
+              <button id="adm-metrics-export" class="adm-btn adm-btn--ghost" type="button">导出 JSON</button>
+              <button id="adm-metrics-reset" class="adm-btn adm-btn--ghost" type="button">重新载入</button>
+              <button id="adm-metrics-save" class="adm-btn adm-btn--primary" type="button">保存并发布</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. 重点深析选择与推送 -->
+        <section id="adm-featured" class="adm-section" aria-labelledby="adm-featured-heading" hidden>
+          <div class="adm-section-head">
+            <div>
+              <h2 id="adm-featured-heading" class="adm-section-title">重点深析选择与推送</h2>
+              <p class="adm-section-desc">从报告库挑选最多 4 篇深度报告推送至首页重点深析专区，支持排序与文案精编。</p>
+            </div>
+            <span id="adm-featured-status" class="adm-status" role="status" aria-live="polite"></span>
+          </div>
+
+          <div class="adm-featured-layout">
+            <div class="adm-card adm-picker-card">
+              <div class="adm-card-head">
+                <div>
+                  <h3 class="adm-card-title">报告库</h3>
+                  <p class="adm-card-sub">勾选加入右侧精选列表</p>
+                </div>
+                <span id="adm-picker-count" class="adm-count-chip">已选 0 / 4</span>
+              </div>
+              <div class="adm-field">
+                <input id="adm-picker-search" class="adm-input adm-input--sm" type="search" placeholder="检索标题 / 文件名 / 分类…" aria-label="检索报告库" />
+              </div>
+              <div id="adm-report-picker" class="adm-picker"></div>
+            </div>
+
+            <div class="adm-card adm-featured-editor-card">
+              <div class="adm-card-head">
+                <div>
+                  <h3 class="adm-card-title">已选重点深析</h3>
+                  <p class="adm-card-sub">支持调整顺序、核验 match 命中与编辑摘要引文</p>
+                </div>
+              </div>
+              <div id="adm-featured-list" class="adm-featured-list"></div>
+              <div class="adm-featured-footer">
+                <div class="adm-featured-mode-wrap">
+                  <label class="adm-label" for="adm-featured-mode">推送方式</label>
+                  <select id="adm-featured-mode" class="adm-input">
+                    <option value="replace">整批替换（replace）</option>
+                    <option value="append">追加到现有（append）</option>
+                  </select>
+                </div>
+                <div class="adm-actions">
+                  <button id="adm-featured-export" class="adm-btn adm-btn--ghost" type="button">导出 JSON</button>
+                  <button id="adm-featured-push" class="adm-btn adm-btn--primary" type="button">推送到首页</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. 发布新文章 -->
+        <section id="adm-push" class="adm-section" aria-labelledby="adm-push-heading" hidden>
+          <div class="adm-section-head">
+            <div>
+              <h2 id="adm-push-heading" class="adm-section-title">发布新文章</h2>
+              <p class="adm-section-desc">录入新报告元数据与 Markdown 正文，提交后自动落盘并触发站点构建校验。</p>
+            </div>
+            <span id="adm-push-status" class="adm-status" role="status" aria-live="polite"></span>
+          </div>
+
+          <form id="adm-push-form" class="adm-card adm-form" novalidate>
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="adm-push-title">文章标题</label>
+                <input id="adm-push-title" class="adm-input" type="text" placeholder="请输入清晰完整的文章标题" required />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="adm-push-date">发布日期</label>
+                <input id="adm-push-date" class="adm-input" type="date" placeholder="YYYY-MM-DD" required />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="adm-push-category">分类名称</label>
+                <input id="adm-push-category" class="adm-input" type="text" value="技术洞察" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="adm-push-track">所属赛道</label>
+                <select id="adm-push-track" class="adm-input">
+                  <option value="daily">daily · 技术洞察日报</option>
+                  <option value="soc">soc · 芯片与舱驾</option>
+                  <option value="ai">ai · 端侧与大模型</option>
+                  <option value="os">os · OS与中间件</option>
+                  <option value="oem">oem · 整车与OTA</option>
+                  <option value="health">health · 车载健康专题</option>
+                </select>
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="adm-push-filename">Markdown 文件名</label>
+                <input id="adm-push-filename" class="adm-input adm-input--mono" type="text" placeholder="2026-12-25_主题_report.md" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="adm-push-summary">一句话摘要</label>
+                <input id="adm-push-summary" class="adm-input" type="text" placeholder="用于在列表页与卡片展示的核心摘要" />
+              </div>
+            </div>
+            <div class="adm-field">
+              <label class="adm-label" for="adm-push-content">正文内容（Markdown）</label>
+              <textarea id="adm-push-content" class="adm-input adm-textarea adm-textarea--tall" rows="16" placeholder="# 文章标题&#10;&#10;> **导读**：在此输入核心结论…"></textarea>
+            </div>
+            <div class="adm-action-bar adm-action-bar--inline">
+              <span class="adm-action-hint">文件名需以 `.md` 结尾且不含路径穿越符。</span>
+              <div class="adm-actions">
+                <button id="adm-push-submit" class="adm-btn adm-btn--primary" type="submit">推送并发布文章</button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- 6. 订阅队列 -->
+        <section id="adm-queue" class="adm-section" aria-labelledby="adm-queue-heading" hidden>
+          <div class="adm-section-head">
+            <div>
+              <h2 id="adm-queue-heading" class="adm-section-title">订阅队列</h2>
+              <p class="adm-section-desc">查看读者提交的专题研究与专题跟进需求，支持导出 JSON 或批量清理。</p>
+            </div>
+            <span id="adm-queue-status" class="adm-status" role="status" aria-live="polite"></span>
+          </div>
+
+          <div id="adm-queue-summary" class="adm-summary-strip"></div>
+
+          <div class="adm-card">
+            <ul id="adm-queue-list" class="adm-queue-list"></ul>
+            <div class="adm-action-bar adm-action-bar--inline">
+              <span class="adm-action-hint">导出文件格式兼容洞察机器人选题队列。</span>
+              <div class="adm-actions">
+                <button id="adm-queue-export" class="adm-btn adm-btn--ghost" type="button">导出 JSON</button>
+                <button id="adm-queue-clear" class="adm-btn adm-btn--danger" type="button">清除当前列表</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. 系统反馈 -->
+        <section id="adm-feedback" class="adm-section" aria-labelledby="adm-feedback-heading" hidden>
+          <div class="adm-section-head">
+            <div>
+              <h2 id="adm-feedback-heading" class="adm-section-title">系统反馈</h2>
+              <p class="adm-section-desc">集中处理读者提交的功能建议、内容质量反馈、体验优化与问题报告。</p>
+            </div>
+            <span id="adm-feedback-status" class="adm-status" role="status" aria-live="polite"></span>
+          </div>
+
+          <div id="adm-feedback-summary" class="adm-summary-strip"></div>
+
+          <div class="adm-card">
+            <ul id="adm-feedback-list" class="adm-queue-list"></ul>
+            <div class="adm-action-bar adm-action-bar--inline">
+              <span class="adm-action-hint">可单条删除已处理条目，或导出全部记录存档。</span>
+              <div class="adm-actions">
+                <button id="adm-feedback-export" class="adm-btn adm-btn--ghost" type="button">导出 JSON</button>
+                <button id="adm-feedback-clear" class="adm-btn adm-btn--danger" type="button">清除当前列表</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
-    <div class="adm-header-right">
-      <label class="adm-label" for="adm-token-input">管理员令牌</label>
-      <input id="adm-token-input" class="adm-input adm-input--token" type="password" autocomplete="off"
-        placeholder="留空 = 仅本地草稿" />
-      <button id="adm-token-save" class="pill pill--ghost" type="button">连接后台</button>
-      <span id="adm-token-status" class="adm-status"></span>
-    </div>
-  </header>
+  </div>
 
-  <main class="adm-main section-gutter">
-    <nav class="adm-jump" aria-label="后台导航">
-      <a href="#adm-articles">文章管理</a><a href="#adm-overview">数据总览</a><a href="#adm-metrics">首页数字</a>
-      <a href="#adm-featured">重点深析</a><a href="#adm-push">发布新稿</a><a href="#adm-queue">订阅队列</a>
-      <a href="#adm-feedback">系统反馈</a>
-      <a href="./index.html" target="_blank" rel="noopener">打开知识库 ↗</a>
-    </nav>
+  <!-- 全局图表悬浮提示框 -->
+  <div id="adm-chart-tooltip" class="adm-tooltip" role="tooltip" hidden></div>
 
-    <section id="adm-articles" class="adm-section" aria-labelledby="adm-article-heading">
-      <div class="adm-section-head">
-        <h2 id="adm-article-heading" class="section-heading section-heading--left">文章管理</h2>
-        <span id="adm-article-status" class="adm-status" role="status" aria-live="polite">正在载入文章…</span>
-      </div>
-      <hr class="hairline-rule" />
-      <div class="edit-workspace">
-        <div class="edit-catalog">
-          <label class="adm-label" for="edit-search">已发布文章　<span id="edit-count"></span></label>
-          <input class="adm-input" type="search" id="edit-search" placeholder="搜索标题、文件名、日期或等级" />
-          <div id="edit-list" class="edit-list" aria-label="文章列表"></div>
-        </div>
-        <div class="edit-panel">
-          <p id="edit-placeholder" class="adm-empty">选择一篇文章即可下载原稿或在线编辑。</p>
-          <div id="edit-current" hidden>
-            <div class="edit-heading"><h3 id="edit-title"></h3>
-              <a id="edit-open" target="_blank" rel="noopener">阅读页 ↗</a>
-            </div>
-            <div id="edit-file" class="edit-meta"></div>
-            <div class="edit-tools">
-              <button type="button" id="edit-download">↓ 下载原稿</button>
-              <button type="button" id="edit-upload">↑ 上传修改稿</button>
-              <input type="file" id="edit-upload-file" accept=".md,.markdown,text/markdown" hidden />
-              <button type="button" id="edit-export">导出草稿</button>
-              <button type="button" id="edit-reload">重新载入原稿</button>
-            </div>
-            <div class="edit-mode">
-              <button type="button" id="edit-write" aria-pressed="true">编辑 Markdown</button>
-              <button type="button" id="edit-preview" aria-pressed="false">预览</button>
-              <span id="edit-length"></span>
-            </div>
-            <textarea id="edit-content" aria-label="文章 Markdown 正文" spellcheck="false"></textarea>
-            <article id="edit-rendered" class="reader-prose" hidden></article>
-            <div class="edit-bottom">
-              <span id="edit-hint">上传只会载入草稿。确认发布后，原链接会显示 UPDATED。</span>
-              <button type="button" id="edit-save" class="pill pill--solid" disabled>发布更新</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <!-- 1. 数据总览 -->
-    <section id="adm-overview" class="adm-section">
-      <div class="adm-section-head">
-        <h2 class="section-heading section-heading--left">数据总览</h2>
-        <span id="adm-overview-status" class="adm-status"></span>
-      </div>
-      <hr class="hairline-rule" />
-      <div class="adm-stat-grid">
-        <div class="adm-stat">
-          <span class="adm-label">赞合计</span>
-          <strong id="adm-stat-up" class="adm-stat-value">—</strong>
-        </div>
-        <div class="adm-stat">
-          <span class="adm-label">踩合计</span>
-          <strong id="adm-stat-down" class="adm-stat-value">—</strong>
-        </div>
-        <div class="adm-stat">
-          <span class="adm-label">报告数</span>
-          <strong id="adm-stat-reports" class="adm-stat-value">—</strong>
-        </div>
-        <div class="adm-stat">
-          <span class="adm-label">队列条数</span>
-          <strong id="adm-stat-queue" class="adm-stat-value">—</strong>
-        </div>
-      </div>
-      <div class="adm-table-wrap">
-        <table class="adm-table">
-          <thead>
-            <tr>
-              <th>标题</th>
-              <th>分类</th>
-              <th>日期</th>
-              <th>赞</th>
-              <th>踩</th>
-              <th>访问量</th>
-            </tr>
-          </thead>
-          <tbody id="adm-stats-tbody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- 2. 四个数据 Box -->
-    <section id="adm-metrics" class="adm-section">
-      <div class="adm-section-head">
-        <h2 class="section-heading section-heading--left">首页四个关键数字</h2>
-        <span id="adm-metrics-status" class="adm-status"></span>
-      </div>
-      <hr class="hairline-rule" />
-      <div class="adm-grid-2">
-        <div class="adm-field">
-          <label class="adm-label" for="adm-metrics-date">日期</label>
-          <input id="adm-metrics-date" class="adm-input" type="date" placeholder="YYYY-MM-DD" />
-        </div>
-        <div class="adm-field">
-          <label class="adm-label" for="adm-metrics-source">来源报告</label>
-          <input id="adm-metrics-source" class="adm-input" type="text" placeholder="来源报告文件名" />
-        </div>
-      </div>
-      <div id="adm-metrics-editors" class="adm-metrics-editors"></div>
-      <div id="adm-metrics-preview" class="adm-metrics-preview"></div>
-      <div class="adm-actions">
-        <button id="adm-metrics-save" class="pill pill--solid" type="button">保存并发布</button>
-        <button id="adm-metrics-reset" class="pill pill--ghost" type="button">重新载入</button>
-        <button id="adm-metrics-export" class="pill pill--ghost" type="button">导出 JSON</button>
-      </div>
-    </section>
-
-    <!-- 3. 精华选择与推送 -->
-    <section id="adm-featured" class="adm-section">
-      <div class="adm-section-head">
-        <h2 class="section-heading section-heading--left">重点深析选择与推送</h2>
-        <span id="adm-featured-status" class="adm-status"></span>
-      </div>
-      <hr class="hairline-rule" />
-      <div class="adm-grid-2">
-        <div>
-          <div class="adm-field">
-            <label class="adm-label" for="adm-picker-search">报告库</label>
-            <input id="adm-picker-search" class="adm-input" type="search" placeholder="检索标题 / 文件名 / 分类…" />
-          </div>
-          <div id="adm-report-picker" class="adm-picker"></div>
-        </div>
-        <div>
-          <div id="adm-featured-list" class="adm-featured-list"></div>
-          <div class="adm-field">
-            <label class="adm-label" for="adm-featured-mode">推送方式</label>
-            <select id="adm-featured-mode" class="adm-input">
-              <option value="replace">整批替换（replace）</option>
-              <option value="append">追加到现有（append）</option>
-            </select>
-          </div>
-          <div class="adm-actions">
-            <button id="adm-featured-push" class="pill pill--solid" type="button">推送</button>
-            <button id="adm-featured-export" class="pill pill--ghost" type="button">导出 JSON</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 4. 手动推送文章 -->
-    <section id="adm-push" class="adm-section">
-      <div class="adm-section-head">
-        <h2 class="section-heading section-heading--left">发布新文章</h2>
-        <span id="adm-push-status" class="adm-status"></span>
-      </div>
-      <hr class="hairline-rule" />
-      <form id="adm-push-form" class="adm-form" novalidate>
-        <div class="adm-grid-2">
-          <div class="adm-field">
-            <label class="adm-label" for="adm-push-title">文章标题</label>
-            <input id="adm-push-title" class="adm-input" type="text" required />
-          </div>
-          <div class="adm-field">
-            <label class="adm-label" for="adm-push-date">日期</label>
-            <input id="adm-push-date" class="adm-input" type="date" placeholder="YYYY-MM-DD" required />
-          </div>
-          <div class="adm-field">
-            <label class="adm-label" for="adm-push-category">分类</label>
-            <input id="adm-push-category" class="adm-input" type="text" value="技术洞察" />
-          </div>
-          <div class="adm-field">
-            <label class="adm-label" for="adm-push-track">赛道</label>
-            <select id="adm-push-track" class="adm-input">
-              <option value="daily">daily</option>
-              <option value="soc">soc</option>
-              <option value="ai">ai</option>
-              <option value="os">os</option>
-              <option value="oem">oem</option>
-              <option value="health">health</option>
-            </select>
-          </div>
-          <div class="adm-field">
-            <label class="adm-label" for="adm-push-filename">文件名</label>
-            <input id="adm-push-filename" class="adm-input" type="text" placeholder="2026-12-16_主题_report.md" />
-          </div>
-          <div class="adm-field">
-            <label class="adm-label" for="adm-push-summary">摘要</label>
-            <input id="adm-push-summary" class="adm-input" type="text" />
-          </div>
-        </div>
-        <div class="adm-field">
-          <label class="adm-label" for="adm-push-content">正文（Markdown）</label>
-          <textarea id="adm-push-content" class="adm-input adm-textarea" rows="12"></textarea>
-        </div>
-        <div class="adm-actions">
-          <button id="adm-push-submit" class="pill pill--solid" type="submit">推送文章</button>
-        </div>
-      </form>
-    </section>
-
-    <!-- 5. 订阅队列 -->
-    <section id="adm-queue" class="adm-section">
-      <div class="adm-section-head">
-        <h2 class="section-heading section-heading--left">订阅队列</h2>
-        <span id="adm-queue-status" class="adm-status"></span>
-      </div>
-      <hr class="hairline-rule" />
-      <ul id="adm-queue-list" class="adm-queue-list"></ul>
-      <div class="adm-actions">
-        <button id="adm-queue-export" class="pill pill--ghost" type="button">导出 JSON</button>
-        <button id="adm-queue-clear" class="pill pill--ghost" type="button">清除当前列表</button>
-      </div>
-    </section>
-
-    <!-- 6. 系统反馈 -->
-    <section id="adm-feedback" class="adm-section">
-      <div class="adm-section-head">
-        <h2 class="section-heading section-heading--left">系统反馈</h2>
-        <span id="adm-feedback-status" class="adm-status"></span>
-      </div>
-      <hr class="hairline-rule" />
-      <ul id="adm-feedback-list" class="adm-queue-list"></ul>
-      <div class="adm-actions">
-        <button id="adm-feedback-export" class="pill pill--ghost" type="button">导出 JSON</button>
-        <button id="adm-feedback-clear" class="pill pill--ghost" type="button">清除当前列表</button>
-      </div>
-    </section>
-  </main>
-
-  <script src="admin-api.js?v=20261224a"></script>
+  <script src="admin-api.js?v=20261225a"></script>
   <script src="app.js?v=20261224b"></script>
-  <script src="article-editor.js?v=20261224a"></script>
-  <script src="admin.js?v=20261223k"></script>
+  <script src="article-editor.js?v=20261225a"></script>
+  <script src="admin.js?v=20261225a"></script>
 </body>
 
 </html>

@@ -166,6 +166,26 @@
     } catch (_) {
       queue = [];
     }
+    let sysFeedback = [];
+    try {
+      sysFeedback = JSON.parse(localStorage.getItem(SYSTEM_FEEDBACK_KEY) || "[]") || [];
+    } catch (_) {
+      sysFeedback = [];
+    }
+    const queueItems = Array.isArray(queue) ? queue : [];
+    const sysFbItems = Array.isArray(sysFeedback) ? sysFeedback : [];
+
+    const subscriptionsByType = {};
+    queueItems.forEach((item) => {
+      const key = (item && item.type) || "专题研究";
+      subscriptionsByType[key] = (subscriptionsByType[key] || 0) + 1;
+    });
+    const feedbackByCategory = {};
+    sysFbItems.forEach((item) => {
+      const key = (item && item.category) || "功能建议";
+      feedbackByCategory[key] = (feedbackByCategory[key] || 0) + 1;
+    });
+
     const reports = (reportsData.reports || []).map((r) => {
       const rec = feedback[r.id] || {};
       return {
@@ -173,6 +193,12 @@
         title: r.title,
         category: r.category,
         date: r.date,
+        track: r.track || "",
+        priority: r.priority || null,
+        charCount: Number(r.charCount) || 0,
+        readMinutes: Number(r.readMinutes) || 0,
+        sourceCount: Number(r.sourceCount) || 0,
+        isUpdated: Boolean(r.isUpdated),
         up: Number(rec.up) || 0,
         down: Number(rec.down) || 0,
         views: null,
@@ -184,9 +210,20 @@
         acc.down += r.down;
         return acc;
       },
-      { up: 0, down: 0, views: null, reports: reports.length, queue: Array.isArray(queue) ? queue.length : 0 }
+      { up: 0, down: 0, views: null, reports: reports.length, queue: queueItems.length }
     );
-    return { totals, reports };
+    return {
+      totals,
+      reports,
+      analytics: {
+        uniqueReaders: null,
+        feedbackTotal: sysFbItems.length,
+        dailyViews: [],
+        dailyVotes: [],
+        subscriptionsByType,
+        feedbackByCategory,
+      },
+    };
   }
 
   async function getStats() {

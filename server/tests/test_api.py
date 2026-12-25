@@ -251,6 +251,24 @@ def test_admin_stats_shape(client):
     reports_json = json.loads((DATA_DIR / "reports.json").read_text(encoding="utf-8"))
     assert len(data["reports"]) == reports_json["totalReports"]
     assert set(data["totals"]) == {"up", "down", "views", "reports", "queue"}
+    analytics = data["analytics"]
+    assert set(analytics) == {
+        "uniqueReaders",
+        "feedbackTotal",
+        "dailyViews",
+        "dailyVotes",
+        "subscriptionsByType",
+        "feedbackByCategory",
+    }
+    assert isinstance(analytics["uniqueReaders"], int)
+    assert isinstance(analytics["feedbackTotal"], int)
+    assert isinstance(analytics["dailyViews"], list)
+    assert isinstance(analytics["dailyVotes"], list)
+    assert isinstance(analytics["subscriptionsByType"], dict)
+    assert isinstance(analytics["feedbackByCategory"], dict)
+    sample = data["reports"][0]
+    for key in ("track", "priority", "charCount", "readMinutes", "sourceCount", "isUpdated"):
+        assert key in sample
 
 
 def test_admin_daily_metrics_validation(client):

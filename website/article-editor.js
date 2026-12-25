@@ -69,9 +69,24 @@
       button.setAttribute("aria-pressed", String(report.id === current?.id));
       const title = document.createElement("strong");
       title.textContent = button.title = report.title;
+      const metaRow = document.createElement("div");
+      metaRow.className = "edit-item-meta";
+      if (report.priority) {
+        const pBadge = document.createElement("span");
+        pBadge.className = "adm-pill-tag " + (report.priority === "P0" ? "adm-pill-tag--p0" : "adm-pill-tag--p1");
+        pBadge.textContent = report.priority;
+        metaRow.appendChild(pBadge);
+      }
+      if (report.isUpdated) {
+        const uBadge = document.createElement("span");
+        uBadge.className = "adm-pill-tag adm-pill-tag--updated";
+        uBadge.textContent = "UPDATED";
+        metaRow.appendChild(uBadge);
+      }
       const meta = document.createElement("small");
-      meta.textContent = [report.date, report.priority, report.category, report.isUpdated ? "UPDATED" : ""].filter(Boolean).join(" · ");
-      button.append(title, meta);
+      meta.textContent = [report.date, report.category].filter(Boolean).join(" · ");
+      metaRow.appendChild(meta);
+      button.append(title, metaRow);
       button.addEventListener("click", () => { if (report.id !== current?.id) select(report.id); });
       box.appendChild(button);
     }
@@ -208,6 +223,14 @@
       refreshControls();
       if (!catalog.length) return notify("暂无可编辑的文章");
       if (!current || switched) await select(current?.id || catalog[0].id, true);
+    },
+    async openArticle(id) {
+      if (!id) return;
+      if (current?.id === id) {
+        list();
+        return;
+      }
+      await select(id);
     }
   };
 })();

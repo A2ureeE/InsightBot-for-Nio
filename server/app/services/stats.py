@@ -82,6 +82,24 @@ def aggregate() -> Dict[str, Any]:
             "SELECT report_id, COUNT(*) AS n FROM views GROUP BY report_id"
         ).fetchall()
         queue = conn.execute("SELECT COUNT(*) FROM subscriptions").fetchone()[0]
+        unique_readers = conn.execute("SELECT COUNT(DISTINCT client_id) FROM views").fetchone()[0]
+        feedback_total = conn.execute("SELECT COUNT(*) FROM system_feedback").fetchone()[0]
+        daily_view_rows = conn.execute(
+            "SELECT substr(viewed_at, 1, 10) AS d, COUNT(*) AS views, "
+            "COUNT(DISTINCT client_id) AS readers FROM views GROUP BY d ORDER BY d ASC"
+        ).fetchall()
+        daily_vote_rows = conn.execute(
+            "SELECT substr(updated_at, 1, 10) AS d, "
+            "SUM(CASE WHEN vote='up' THEN 1 ELSE 0 END) AS up, "
+            "SUM(CASE WHEN vote='down' THEN 1 ELSE 0 END) AS down "
+            "FROM votes GROUP BY d ORDER BY d ASC"
+        ).fetchall()
+        sub_type_rows = conn.execute(
+            "SELECT type, COUNT(*) AS n FROM subscriptions GROUP BY type"
+        ).fetchall()
+        fb_cat_rows = conn.execute(
+            "SELECT category, COUNT(*) AS n FROM system_feedback GROUP BY category"
+        ).fetchall()
 
     votes = {(row["report_id"], row["vote"]): row["n"] for row in vote_rows}
     views = {row["report_id"]: row["n"] for row in view_rows}
@@ -102,6 +120,12 @@ def aggregate() -> Dict[str, Any]:
                 "title": report.get("title"),
                 "category": report.get("category"),
                 "date": report.get("date"),
+                "track": report.get("track") or "",
+                "priority": report.get("priority"),
+                "charCount": int(report.get("charCount") or 0),
+                "readMinutes": int(report.get("readMinutes") or 0),
+                "sourceCount": int(report.get("sourceCount") or 0),
+                "isUpdated": bool(report.get("isUpdated")),
                 "up": up,
                 "down": down,
                 "views": view_count,
@@ -117,4 +141,18 @@ def aggregate() -> Dict[str, Any]:
             "queue": int(queue),
         },
         "reports": rows,
+        "analytics": {
+            "uniqueReaders": int(unique_readers),
+            "feedbackTotal": int(feedback_total),
+            "dailyViews": [
+                {"date": row["d"], "views": int(row["views"]), "readers": int(row["readers"])}
+                for row in daily_view_rows
+            ],
+            "dailyVotes": [
+                {"date": row["d"], "up": int(row["up"] or 0), "down": int(row["down"] or 0)}
+                for row in daily_vote_rows
+            ],
+            "subscriptionsByType": {row["type"]: int(row["n"]) for row in sub_type_rows},
+            "feedbackByCategory": {row["category"]: int(row["n"]) for row in fb_cat_rows},
+        },
     }
