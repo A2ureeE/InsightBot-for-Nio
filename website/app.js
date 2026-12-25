@@ -730,7 +730,7 @@
     }
     if (metricsPayload?.date) {
       const badge = document.getElementById("metrics-sync-badge");
-      if (badge) badge.textContent = `daily_metrics.json · ${metricsPayload.date}`;
+      if (badge) badge.textContent = `指标更新 · ${metricsPayload.date}`;
     }
 
     const targets = items.map((m) => resolveMetricTarget(m, REPORTS, metricsPayload?.sourceReport));
@@ -3630,7 +3630,6 @@
       /\d{4}-\d{2}-\d{2}/g,
       (d) => `<span style="white-space:nowrap">${d}</span>`
     );
-    document.getElementById("reader-filepath").textContent = `reports/${report.relPath}`;
 
     updateBackToBriefButton(report);
 
