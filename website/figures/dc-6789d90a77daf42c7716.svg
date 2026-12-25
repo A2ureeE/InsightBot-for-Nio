@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="772" viewBox="0 0 1000 772" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif">
+<title>FC 双工 1 秒 Unit 协议回路 · 公开流程</title><metadata>{&quot;kind&quot;:&quot;公开流程&quot;,&quot;refs&quot;:[&quot;Doc-07&quot;],&quot;rows&quot;:[[[&quot;WebSocket 建连即定档&quot;,&quot;mode 与 fc_duplex 中途不可改&quot;]],[[&quot;按真实时间推 1 秒 Unit&quot;,&quot;16kHz PCM + 1 帧 JPEG，静音不跳&quot;]],[[&quot;system 按序混排设定行为&quot;,&quot;文本段与音频段，工具写入 system.tools&quot;]],[[&quot;工具结果通道&quot;,&quot;tool_result 执行后回传&quot;],[&quot;外部事件通道&quot;,&quot;standalone_event 随时推送&quot;]],[[&quot;下一 Unit 开始时回执&quot;,&quot;工具结果与外部事件进同一条时间线&quot;]]],&quot;title&quot;:&quot;FC 双工 1 秒 Unit 协议回路&quot;}</metadata>
+<rect width="1000" height="772" rx="22" fill="#f7f9fc"/>
+<rect x="34" y="33" width="7" height="32" rx="3" fill="#119380"/>
+<text x="56" y="60" font-size="32" font-weight="700" fill="#17344c">FC 双工 1 秒 Unit 协议回路</text>
+<rect x="819" y="26" width="147" height="47" rx="23" fill="#203e56"/>
+<text x="892" y="58" font-size="24" text-anchor="middle" fill="white">公开流程</text>
+<rect x="34" y="100" width="932" height="94" rx="15" fill="#e2f4ef" stroke="#11675f" stroke-opacity=".22"/>
+<text x="500" y="137" text-anchor="middle" font-weight="650" font-size="28" fill="#11675f">WebSocket 建连即定档</text>
+<text x="500" y="173" text-anchor="middle" font-size="23" fill="#30495e">mode 与 fc_duplex 中途不可改</text>
+<rect x="34" y="231" width="932" height="94" rx="15" fill="#e7effe" stroke="#2958a0" stroke-opacity=".22"/>
+<text x="500" y="268" text-anchor="middle" font-weight="650" font-size="28" fill="#2958a0">按真实时间推 1 秒 Unit</text>
+<text x="500" y="304" text-anchor="middle" font-size="23" fill="#30495e">16kHz PCM + 1 帧 JPEG，静音不跳</text>
+<path d="M500 194v17M500 210v18m-6 -7l6 7 6 -7" fill="none" stroke="#597588" stroke-width="3" stroke-linejoin="round"/>
+<rect x="34" y="362" width="932" height="94" rx="15" fill="#e2f4ef" stroke="#11675f" stroke-opacity=".22"/>
+<text x="500" y="399" text-anchor="middle" font-weight="650" font-size="28" fill="#11675f">system 按序混排设定行为</text>
+<text x="500" y="435" text-anchor="middle" font-size="23" fill="#30495e">文本段与音频段，工具写入 system.tools</text>
+<path d="M500 325v17M500 341v18m-6 -7l6 7 6 -7" fill="none" stroke="#597588" stroke-width="3" stroke-linejoin="round"/>
+<rect x="34" y="493" width="457" height="94" rx="15" fill="#e2f4ef" stroke="#11675f" stroke-opacity=".22"/>
+<text x="262" y="530" text-anchor="middle" font-weight="650" font-size="28" fill="#11675f">工具结果通道</text>
+<text x="262" y="566" text-anchor="middle" font-size="23" fill="#30495e">tool_result 执行后回传</text>
+<rect x="509" y="493" width="457" height="94" rx="15" fill="#e7effe" stroke="#2958a0" stroke-opacity=".22"/>
+<text x="737" y="530" text-anchor="middle" font-weight="650" font-size="28" fill="#2958a0">外部事件通道</text>
+<text x="737" y="566" text-anchor="middle" font-size="23" fill="#30495e">standalone_event 随时推送</text>
+<path d="M500 456v17M262 473H737M262 472v18m-6 -7l6 7 6 -7M737 472v18m-6 -7l6 7 6 -7" fill="none" stroke="#597588" stroke-width="3" stroke-linejoin="round"/>
+<rect x="34" y="624" width="932" height="94" rx="15" fill="#d7e6f0" stroke="#17344c" stroke-opacity=".22"/>
+<text x="500" y="661" text-anchor="middle" font-weight="650" font-size="28" fill="#17344c">下一 Unit 开始时回执</text>
+<text x="500" y="697" text-anchor="middle" font-size="23" fill="#30495e">工具结果与外部事件进同一条时间线</text>
+<path d="M262 587v17M737 587v17M262 604H737M500 603v18m-6 -7l6 7 6 -7" fill="none" stroke="#597588" stroke-width="3" stroke-linejoin="round"/>
+</svg>

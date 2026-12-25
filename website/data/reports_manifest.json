@@ -80,7 +80,13 @@
     "2026-12-23_昆仑万维_Mureka-V9.6_report.md": "2026-12-23",
     "2026-12-24_技术洞察日报.md": "2026-12-24",
     "2026-12-23_GB4094_操纵件标志强标_report.md": "2026-12-24",
-    "2026-12-25_技术洞察日报.md": "2026-12-25"
+    "2026-12-25_技术洞察日报.md": "2026-12-25",
+    "2026-12-23_面壁智能_MiniCPM-o_5.5_TechDay_report.md": "2026-12-25",
+    "2026-12-24_腾讯混元_Hy4.1-flash开源_report.md": "2026-12-25",
+    "2026-12-24_蚂蚁集团_Agent-Venus开源_report.md": "2026-12-25",
+    "2026-12-23_OpenAI_Agents-API预置工程代理_report.md": "2026-12-25",
+    "2026-12-23_OpenAI_声音生成模型续篇_report.md": "2026-12-25",
+    "2026-12-23_智谱_GLM-5.4开源权重_report.md": "2026-12-25"
   },
   "overrides": {
     "2026-12-14_华为云_座舱云车机_report.md": {
@@ -269,7 +275,10 @@
     },
     "2026-12-18_Google_Gemini-Helium_report.md": {
       "track": "ai",
-      "category": "端侧与大模型"
+      "category": "端侧与大模型",
+      "updated": true,
+      "updatedDate": "2026-12-25",
+      "summary": "Google DeepMind 12 月 18 日发布 Gemini Helium 接替 Hydrogen 出任高并发执行层：默认思考档输出 token 减少 40%+，重新引入 minimal 档，定位为大模型规划下的并行子智能体执行者；12 月 23 日 Helium for cyber 网络安全变体以 Fairwind 限批模式 GA，附 81 页官方安全报告并强制 30 天滥用监控。"
     },
     "2026-12-18_Meta_Muse-Realtime-Voice_report.md": {
       "track": "ai",
@@ -330,6 +339,14 @@
     "2026-12-23_GB4094_操纵件标志强标_report.md": {
       "category": "整车与OTA",
       "track": "oem"
+    },
+    "2026-12-23_智谱_GLM-5.4开源权重_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
+    },
+    "2026-12-24_腾讯混元_Hy4.1-flash开源_report.md": {
+      "track": "ai",
+      "category": "端侧与大模型"
     }
   }
 }
