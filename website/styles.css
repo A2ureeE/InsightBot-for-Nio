@@ -42,6 +42,9 @@
   --r-line: #e6e8ee;
   --r-hi: #f3f7fa;
   --r-accent: #00959a;
+  --r-link: #1d5fd6;
+  --r-link-hover: #1447a6;
+  --r-link-underline: rgba(29, 95, 214, 0.38);
 
   /* Lightweight subtle dot texture for dark NIO Midnight Navy cards (replaces heavy feTurbulence filter) */
   --grain-svg: url("data:image/svg+xml,%3Csvg width='12' height='12' viewBox='0 0 12 12' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='1.5' cy='1.5' r='0.6' fill='%23ffffff' fill-opacity='0.045'/%3E%3Ccircle cx='7.5' cy='5.5' r='0.5' fill='%2300d2d2' fill-opacity='0.035'/%3E%3Ccircle cx='4.5' cy='10' r='0.55' fill='%23ffffff' fill-opacity='0.03'/%3E%3C/svg%3E");
@@ -54,6 +57,9 @@
   --r-line: rgba(255, 255, 255, 0.12);
   --r-hi: #0d1638;
   --r-accent: #00d2d2;
+  --r-link: #6ea8ff;
+  --r-link-hover: #96c2ff;
+  --r-link-underline: rgba(110, 168, 255, 0.45);
 }
 
 *, *::before, *::after {
@@ -3106,15 +3112,17 @@ body.is-reader .site-header {
 }
 
 .reader-prose a {
-  color: var(--r-ink);
+  color: var(--r-link);
   text-decoration: underline;
   overflow-wrap: anywhere;
-  text-decoration-color: var(--r-soft);
+  text-decoration-color: var(--r-link-underline);
   text-underline-offset: 3px;
+  transition: color 0.16s ease, text-decoration-color 0.16s ease;
 }
 
 .reader-prose a:hover {
-  text-decoration-color: var(--cobalt);
+  color: var(--r-link-hover);
+  text-decoration-color: var(--r-link-hover);
 }
 
 .reader-prose code {
@@ -3189,6 +3197,7 @@ body.is-reader .site-header {
   color: var(--r-accent);
   font-family: var(--font-mono);
   font-size: 12px;
+  text-decoration-color: currentColor;
   white-space: nowrap;
 }
 
@@ -4258,8 +4267,7 @@ body.is-reader .site-header {
 }
 
 .reader-prose h2.brief-section { scroll-margin-top: 96px; }
-.reader-prose a[href^="#brief-"] { color: #006d75; text-underline-offset: 3px; }
-[data-reader-theme="dark"] .reader-prose a[href^="#brief-"] { color: #70e5df; }
+.reader-prose a[href^="#brief-"] { color: var(--r-link); text-underline-offset: 3px; }
 .reader-prose .reader-table-wrap:has(a[href^="#brief-"]) td:nth-child(2) { min-width: 150px; }
 .reader-prose .reader-table-wrap:has(a[href^="#brief-"]) td:nth-child(3) { min-width: 210px; }
 .reader-prose blockquote:first-child { margin-top: .25em; }
