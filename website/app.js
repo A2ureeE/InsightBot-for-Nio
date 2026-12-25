@@ -305,46 +305,23 @@
 
   function resolveMetricTarget(m, inventory = REPORTS, sourceReport = "") {
     const item = m && typeof m === "object" ? m : {};
-    const priority = String(item.priority || "").trim().toUpperCase();
-    const eventId = String(item.eventId || item.event_id || "").trim();
     const match = String(item.reportMatch || item.reportId || item.match || "").trim();
     const anchor = normalizeAnchorId(item.anchor);
     const list = Array.isArray(inventory) ? inventory : [];
 
-    // P0/P1: always jump to standalone topic article; stay empty/pending if unpublished
-    if (priority === "P0" || priority === "P1") {
-      if (eventId) {
-        const byEvent = list.find((r) => r.eventId === eventId && ["P0", "P1"].includes(r.priority));
-        if (byEvent) return { report: byEvent, anchor: "", pending: false };
-      }
-      if (match) {
-        const byMatch = findReportExactInList(match, list);
-        if (byMatch && !isPeriodicReportItem(byMatch)) {
-          return { report: byMatch, anchor: "", pending: false };
-        }
-      }
-      return { report: null, anchor: "", pending: true };
-    }
-
-    // P2: jump to periodic brief and scroll to its matching heading anchor
-    if (priority === "P2") {
-      const srcFallback = String(sourceReport || DAILY_METRICS?.sourceReport || "")
-        .split("/")
-        .pop()
-        .replace(/\.md$/i, "");
-      const key = match || srcFallback;
-      const byBrief = key ? findReportExactInList(key, list) : null;
-      return { report: byBrief, anchor: byBrief ? anchor : "", pending: !byBrief };
-    }
-
-    // Legacy entries without explicit priority
-    if (eventId) {
-      const byEvent = list.find((r) => r.eventId === eventId && ["P0", "P1"].includes(r.priority));
-      if (byEvent) return { report: byEvent, anchor: "", pending: false };
-    }
-    if (match) {
-      const byMatch = findReportExactInList(match, list);
-      if (byMatch) return { report: byMatch, anchor: isPeriodicReportItem(byMatch) ? anchor : "", pending: false };
+    // All priorities (P0/P1/P2) jump directly to the periodic brief's matching heading anchor
+    const srcFallback = String(sourceReport || DAILY_METRICS?.sourceReport || "")
+      .split("/")
+      .pop()
+      .replace(/\.md$/i, "");
+    const key = match || srcFallback;
+    const hit = key ? findReportExactInList(key, list) : null;
+    if (hit) {
+      return {
+        report: hit,
+        anchor: isPeriodicReportItem(hit) ? anchor : "",
+        pending: false,
+      };
     }
     return { report: null, anchor: "", pending: true };
   }

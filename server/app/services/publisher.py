@@ -133,8 +133,7 @@ def validate_daily_metrics(payload: Dict[str, Any]) -> List[str]:
             errors.append(f"items[{idx}].anchor={anchor!r} 格式无效")
         match = str(item.get("reportMatch", "")).strip()
         if not match:
-            if prio not in ("P0", "P1") and not event_id:
-                errors.append(f"items[{idx}] 缺少关联报告 reportMatch")
+            errors.append(f"items[{idx}] 缺少关联报告 reportMatch")
         elif module.find_report_exact(reports, match) is None:
             errors.append(f"items[{idx}].reportMatch={match!r} 未命中任何报告")
     return errors

@@ -287,11 +287,10 @@ def test_admin_daily_metrics_validation(client):
     bad_match["items"][0]["reportMatch"] = "不存在的报告关键词"
     assert client.put("/api/admin/daily-metrics", json=bad_match, headers=ADMIN).status_code == 400
 
-    bad_empty_p2 = json.loads(json.dumps(original))
-    bad_empty_p2["items"][0]["priority"] = "P2"
-    bad_empty_p2["items"][0]["eventId"] = ""
-    bad_empty_p2["items"][0]["reportMatch"] = ""
-    assert client.put("/api/admin/daily-metrics", json=bad_empty_p2, headers=ADMIN).status_code == 400
+    bad_empty_match = json.loads(json.dumps(original))
+    bad_empty_match["items"][0]["priority"] = "P0"
+    bad_empty_match["items"][0]["reportMatch"] = ""
+    assert client.put("/api/admin/daily-metrics", json=bad_empty_match, headers=ADMIN).status_code == 400
 
     bad_anchor = json.loads(json.dumps(original))
     bad_anchor["items"][0]["anchor"] = "brief 3!"
@@ -300,23 +299,21 @@ def test_admin_daily_metrics_validation(client):
     assert (DATA_DIR / "daily_metrics.json").read_text(encoding="utf-8") == original_text
 
 
-def test_admin_daily_metrics_pending_p0_and_p2_anchor(client):
+def test_admin_daily_metrics_brief_anchors(client):
     dm_path = DATA_DIR / "daily_metrics.json"
     original_raw = dm_path.read_text(encoding="utf-8")
     payload = json.loads(original_raw)
     try:
         payload["items"][0]["priority"] = "P0"
-        payload["items"][0]["eventId"] = "abcdef12345678901234"
-        payload["items"][0]["reportMatch"] = ""
-        payload["items"][0]["anchor"] = ""
+        payload["items"][0]["reportMatch"] = "2026-12-25_技术洞察日报"
+        payload["items"][0]["anchor"] = "brief-6"
         payload["items"][3]["priority"] = "P2"
-        payload["items"][3]["eventId"] = ""
         payload["items"][3]["reportMatch"] = "2026-12-25_技术洞察日报"
         payload["items"][3]["anchor"] = "brief-2"
         res = client.put("/api/admin/daily-metrics", json=payload, headers=ADMIN)
         assert res.status_code == 200, res.text
         saved = json.loads(dm_path.read_text(encoding="utf-8"))
-        assert saved["items"][0]["reportMatch"] == ""
+        assert saved["items"][0]["anchor"] == "brief-6"
         assert saved["items"][3]["anchor"] == "brief-2"
     finally:
         client.put("/api/admin/daily-metrics", json=json.loads(original_raw), headers=ADMIN)

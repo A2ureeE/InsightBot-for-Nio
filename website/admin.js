@@ -1205,9 +1205,7 @@
       const badge = card.querySelector(".adm-match-badge");
       if (!badge) return;
       if (hit) {
-        badge.textContent = `命中：${hit.title}${prio === "P2" && anchor ? "#" + anchor : ""}`;
-      } else if (!match && (prio === "P0" || prio === "P1" || m.eventId)) {
-        badge.textContent = "专题待发布（留空）";
+        badge.textContent = `命中：${hit.title}${anchor ? "#" + anchor : ""}`;
       } else {
         badge.textContent = match ? "未命中任何报告" : "未填写";
       }
@@ -1257,18 +1255,18 @@
             <label class="adm-label">级别 (priority)</label>
             <select class="adm-input" data-field="priority">
               <option value="" ${!prio ? "selected" : ""}>自动</option>
-              <option value="P0" ${prio === "P0" ? "selected" : ""}>P0（直进专题）</option>
-              <option value="P1" ${prio === "P1" ? "selected" : ""}>P1（直进专题）</option>
-              <option value="P2" ${prio === "P2" ? "selected" : ""}>P2（日报小标题）</option>
+              <option value="P0" ${prio === "P0" ? "selected" : ""}>P0</option>
+              <option value="P1" ${prio === "P1" ? "selected" : ""}>P1</option>
+              <option value="P2" ${prio === "P2" ? "selected" : ""}>P2</option>
             </select>
           </div>
           <div class="adm-field">
             <label class="adm-label">日报小标题锚点 (anchor)</label>
-            <input class="adm-input adm-input--mono" data-field="anchor" type="text" placeholder="仅 P2，如 brief-3" value="${escapeHtml(anchor)}" />
+            <input class="adm-input adm-input--mono" data-field="anchor" type="text" placeholder="如 brief-6" value="${escapeHtml(anchor)}" />
           </div>
         </div>
         <div class="adm-field adm-field--mb0">
-          <label class="adm-label">关联报告关键词 (reportMatch，P0/P1 未发可留空)</label>
+          <label class="adm-label">关联报告关键词 (reportMatch)</label>
           <input class="adm-input adm-input--mono" data-field="reportMatch" type="text" value="${escapeHtml(item.reportMatch)}" />
           <input type="hidden" data-field="eventId" value="${escapeHtml(eventId)}" />
         </div>
@@ -1326,12 +1324,10 @@
         return { msg: `BOX ${idx + 1} 的锚点 anchor 格式非法（如 brief-3）`, el: card?.querySelector('[data-field="anchor"]') };
       }
       if (!item.reportMatch) {
-        if (prio !== "P0" && prio !== "P1" && !item.eventId) {
-          return {
-            msg: `BOX ${idx + 1} 缺少关联报告 reportMatch（仅 P0/P1 待发布允许留空）`,
-            el: card?.querySelector('[data-field="reportMatch"]'),
-          };
-        }
+        return {
+          msg: `BOX ${idx + 1} 缺少关联报告 reportMatch`,
+          el: card?.querySelector('[data-field="reportMatch"]'),
+        };
       } else if (!matchReport(item.reportMatch)) {
         return {
           msg: `BOX ${idx + 1} 的 reportMatch「${item.reportMatch}」未命中任何报告`,

@@ -287,27 +287,16 @@ def _analyze_delete_impact(
                     if not isinstance(m_item, dict):
                         continue
                     rm = str(m_item.get("reportMatch", "")).strip()
-                    eid = str(m_item.get("eventId") or m_item.get("event_id") or "").strip()
-                    hit_by_match = False
-                    if rm:
-                        hit_before = find_exact(reports, rm)
-                        hit_after = find_exact(remaining, rm)
-                        hit_by_match = bool(hit_before and hit_before.get("id") == item["id"] and hit_after is None)
-                    hit_by_event = bool(
-                        eid
-                        and item.get("eventId") == eid
-                        and item.get("priority") in ("P0", "P1")
-                        and not any(
-                            r.get("eventId") == eid and r.get("priority") in ("P0", "P1")
-                            for r in remaining
-                        )
-                    )
-                    if hit_by_match or hit_by_event:
+                    if not rm:
+                        continue
+                    hit_before = find_exact(reports, rm)
+                    hit_after = find_exact(remaining, rm)
+                    if hit_before and hit_before.get("id") == item["id"] and hit_after is None:
                         daily_metrics_refs.append({
                             "index": idx,
                             "label": str(m_item.get("label", "")),
                             "value": str(m_item.get("value", "")),
-                            "reportMatch": rm or eid,
+                            "reportMatch": rm,
                         })
         except Exception:
             pass

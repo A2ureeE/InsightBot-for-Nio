@@ -39,7 +39,7 @@ assert(html.indexOf("阅读全文") < html.indexOf('id="brief-2"'));
 assert(!html.includes('loading="lazy"'), "reader images should load eagerly to prevent first-jump offset shift");
 assert.equal(sample.content,content);
 
-// Verify daily_metrics routing: P0/P1 -> standalone topic (or pending), P2 -> brief + #brief-N
+// Verify daily_metrics routing: all priorities (P0/P1/P2) jump to periodic brief + #brief-N
 const resolveTarget = ctx.window.DCResolveMetricTarget;
 const parseHash = ctx.window.DCParseReportHash;
 const parsedWithAnchor = parseHash("#/report/2026-12-25_%E6%97%A5%E6%8A%A5?anchor=brief-3");
@@ -52,16 +52,14 @@ const inv = [
   { id: "brief-2026", filename: "2026-12-25_技术洞察日报.md", title: "日报", relPath: "2026-12-25/brief.md", track: "daily", eventIds: ["e1", "e2", ""] },
   { id: "topic-p0", filename: "2026-12-25_P0_report.md", title: "P0专题", relPath: "2026-12-25/p0.md", track: "ai", priority: "P0", eventId: "e1" },
 ];
-const tP0Hit = resolveTarget({ priority: "P0", eventId: "e1", reportMatch: "" }, inv);
-assert.equal(tP0Hit.pending, false);
-assert.equal(tP0Hit.report.id, "topic-p0");
-assert.equal(tP0Hit.anchor, "");
-const tP1Pending = resolveTarget({ priority: "P1", eventId: "e2", reportMatch: "" }, inv);
-assert.equal(tP1Pending.pending, true);
-assert.equal(tP1Pending.report, null);
-const tP1NoBriefFallback = resolveTarget({ priority: "P1", eventId: "e2", reportMatch: "2026-12-25_技术洞察日报" }, inv);
-assert.equal(tP1NoBriefFallback.pending, true);
-assert.equal(tP1NoBriefFallback.report, null);
+const tP0Brief = resolveTarget({ priority: "P0", eventId: "e1", reportMatch: "2026-12-25_技术洞察日报", anchor: "brief-6" }, inv);
+assert.equal(tP0Brief.pending, false);
+assert.equal(tP0Brief.report.id, "brief-2026");
+assert.equal(tP0Brief.anchor, "brief-6");
+const tP1Fallback = resolveTarget({ priority: "P1", eventId: "e2", reportMatch: "", anchor: "brief-7" }, inv, "reports/2026-12-25/2026-12-25_技术洞察日报.md");
+assert.equal(tP1Fallback.pending, false);
+assert.equal(tP1Fallback.report.id, "brief-2026");
+assert.equal(tP1Fallback.anchor, "brief-7");
 const tP2 = resolveTarget({ priority: "P2", reportMatch: "2026-12-25_技术洞察日报", anchor: "brief-3" }, inv);
 assert.equal(tP2.pending, false);
 assert.equal(tP2.report.id, "brief-2026");
