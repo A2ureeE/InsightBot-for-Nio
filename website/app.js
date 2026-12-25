@@ -1800,6 +1800,18 @@
   const REF_SINGLE_RE = /(Doc-\d+|T\d+-D\d+|R\d+)/gi;
   const REF_LI_RE = /^(?:\*\*)?(?:\[|【)(Doc-\d+|T\d+-D\d+|R\d+)(?:\]|】)(?:\*\*)?([\s\S]*)$/i;
   const REF_TD_RE = /^(?:\*\*)?(?:\[|【)?(Doc-\d+|T\d+-D\d+|R\d+)(?:\]|】)?(?:\*\*)?$/i;
+  const BRIEF_PRIORITY_LI_RE = /^(?:\*\*)?\[(P[012])\](?:\*\*)?\s+([\s\S]+)$/;
+  const BRIEF_PRIORITY_TD_RE = /^(?:\*\*)?\[?(P[012])\]?(?:\*\*)?$/;
+  const BRIEF_PRIORITY_META = {
+    P0: { icon: "depth", title: "P0 深度技术剖析" },
+    P1: { icon: "explore", title: "P1 前沿技术探索" },
+    P2: { icon: "brief", title: "P2 行业简讯" },
+  };
+  function renderBriefPriorityBadge(level) {
+    const meta = BRIEF_PRIORITY_META[level];
+    if (!meta) return escapeHtml(`[${level}]`);
+    return `<span class="priority-badge priority-badge--brief" data-priority="${level}" title="${meta.title}" aria-label="${meta.title}"><svg width="15" height="15" aria-hidden="true" focusable="false"><use href="#icon-${meta.icon}"/></svg><strong>${level}</strong></span>`;
+  }
   const CITE_ICON_SVG =
     '<svg class="doc-cite-icon" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 1.5h4.1L9.5 3.9v6.1a.75.75 0 0 1-.75.75H3.25a.75.75 0 0 1-.75-.75V2.25A.75.75 0 0 1 3 1.5Z"/><path d="M7 1.5V4h2.5"/></svg>';
 
@@ -2126,6 +2138,7 @@
             .map((c) => c.trim());
 
         const headers = parseRow(trimmed);
+        const hasPriorityCol = Boolean(headers[0] && /^(?:等级|优先级|级别)$/.test(headers[0]));
         i += 2;
         const rows = [];
         while (i < lines.length && lines[i].trim().includes("|") && lines[i].trim() !== "") {
@@ -2142,6 +2155,12 @@
               .map((c, cIdx) => {
                 if (isRefRow && cIdx === 0) {
                   return `<td class="ref-cell-key"><span class="ref-key-badge">${CITE_ICON_SVG}<span>${escapeHtml(refMatch[1])}</span></span></td>`;
+                }
+                if (!isRefRow && hasPriorityCol && cIdx === 0) {
+                  const pm = c.match(BRIEF_PRIORITY_TD_RE);
+                  if (pm) {
+                    return `<td class="brief-priority-cell">${renderBriefPriorityBadge(pm[1])}</td>`;
+                  }
                 }
                 if (isRefRow) {
                   const linkedReport = findReportByFilename(c);
@@ -2176,6 +2195,7 @@
         }
         if (items.length > 0) {
           let hasRefItems = false;
+          let priorityCount = 0;
           const liHtml = items
             .map((it) => {
               const refMatch = it.match(REF_LI_RE);
@@ -2188,10 +2208,16 @@
                   return `<li id="ref-${key}" class="ref-item" data-ref-key="${key}" tabindex="-1"><span class="ref-key-badge">${CITE_ICON_SVG}<span>${escapeHtml(tag)}</span></span>${renderInline(refMatch[2], ctx)}</li>`;
                 }
               }
+              const pm = it.match(BRIEF_PRIORITY_LI_RE);
+              if (pm) {
+                priorityCount++;
+                return `<li class="brief-priority-item">${renderBriefPriorityBadge(pm[1])}<span class="brief-priority-body">${renderInline(pm[2], ctx)}</span></li>`;
+              }
               return `<li>${renderInline(it, ctx)}</li>`;
             })
             .join("");
-          out.push(`<ul${hasRefItems ? ' class="ref-list"' : ""}>${liHtml}</ul>`);
+          const ulCls = hasRefItems ? ' class="ref-list"' : priorityCount === items.length ? ' class="brief-priority-list"' : "";
+          out.push(`<ul${ulCls}>${liHtml}</ul>`);
         }
         continue;
       }

@@ -2879,17 +2879,32 @@ body.is-reader .site-header {
   --badge-bg: #f1edff;
   --badge-edge: #dcd1ff;
 }
-[data-reader-theme="dark"] .reader-priority {
+.priority-badge[data-priority="P2"] {
+  --badge-ink: #46596e;
+  --badge-accent: #dce6f2;
+  --badge-bg: #eef3f8;
+  --badge-edge: #d2dce8;
+}
+[data-reader-theme="dark"] .reader-priority,
+[data-reader-theme="dark"] .priority-badge--brief {
   --badge-ink: #89f7e0;
   --badge-bg: #103937;
   --badge-edge: #2c645c;
   --badge-accent: #229883;
 }
-[data-reader-theme="dark"] .reader-priority[data-priority="P1"] {
+[data-reader-theme="dark"] .reader-priority[data-priority="P1"],
+[data-reader-theme="dark"] .priority-badge--brief[data-priority="P1"] {
   --badge-ink: #d6c9ff;
   --badge-bg: #30254c;
   --badge-edge: #554681;
   --badge-accent: #7863c5;
+}
+[data-reader-theme="dark"] .reader-priority[data-priority="P2"],
+[data-reader-theme="dark"] .priority-badge--brief[data-priority="P2"] {
+  --badge-ink: #b6c5d6;
+  --badge-bg: #1c2633;
+  --badge-edge: #354558;
+  --badge-accent: #2b3b4e;
 }
 @media (prefers-reduced-motion: no-preference) {
   .priority-badge svg { transition: transform .22s ease-out; }
@@ -4193,6 +4208,41 @@ body.is-reader .site-header {
 .reader-prose .brief-figure { margin: 1.4em auto 2.2em; max-width: 720px; }
 .reader-prose .brief-figure img { margin: 0 auto; width: auto; max-width: 100%; max-height: min(46vh, 420px); object-fit: contain; }
 .reader-prose .brief-figure figcaption { margin: .65em 0 0; text-align:center; font-size: 13px; color: var(--r-soft); }
+.reader-prose ul.brief-priority-list {
+  list-style: none;
+  padding-left: 0;
+}
+.reader-prose li.brief-priority-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 0.62em;
+}
+.reader-prose .priority-badge--brief {
+  gap: 4px;
+  padding: 2px 8px 2px 5px;
+  min-width: 54px;
+  justify-content: center;
+  margin-top: 0.24em;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.reader-prose .priority-badge--brief strong {
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+}
+.reader-prose .brief-priority-body {
+  flex: 1;
+  min-width: 0;
+}
+.reader-prose td.brief-priority-cell {
+  white-space: nowrap;
+  width: 1%;
+  vertical-align: middle;
+}
+.reader-prose td.brief-priority-cell .priority-badge--brief {
+  margin-top: 0;
+}
 
 .reader-prose h2.brief-section { scroll-margin-top: 96px; }
 .reader-prose a[href^="#brief-"] { color: #006d75; text-underline-offset: 3px; }
