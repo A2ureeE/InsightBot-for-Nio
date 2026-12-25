@@ -93,14 +93,19 @@
       "value": "97.58万",
       "label": "1—10月中国市场前装单芯片舱驾一体装机量",
       "sub": "同比 +2092.27% · 高工口径",
+      "priority": "P0",
+      "eventId": "fca726079849abe08672",
       "reportMatch": "车联天下",
+      "anchor": "",
       "motif": "ring"
     }
   ]
 }
 ```
 - `motif` 可选（共 12 种）：`ring`（同心环）/ `grid`（点阵网格）/ `bars`（频谱柱状）/ `frame`（聚焦框）/ `radar`（雷达扫描）/ `wave`（脉冲波形）/ `orbit`（轨道节点）/ `chip`（芯片封装）/ `dial`（仪表刻度）/ `nodes`（拓扑网络）/ `stack`（架构叠层）/ `steps`（阶梯跃迁）
-- `reportMatch`：点击卡片后跳转匹配的报告关键词、文件名片段或报告 `id`
+- `priority` / `eventId` / `reportMatch` / `anchor` 跳转契约：
+  - **P0 / P1**：点击直接进入对应专题文章（优先按 `eventId` 匹配已发布的 P0/P1 专题，其次按非周期 `reportMatch` 命中）；若对应专题尚未发布，允许 `reportMatch` 留空（`""`），前端将卡片渲染为待发布不可点击态（`.is-pending`），待专题上线后自动激活（`build-and-verify` 非 `--skip-build` 下会自动回填 `reportMatch`）。
+  - **P2**：`reportMatch` 指向当期周期日报，并填写 `anchor`（如 `"brief-3"`）；点击直接进入日报并滚动定位到对应小标题锚点（`#/report/<id>?anchor=brief-3`）。
 
 ---
 

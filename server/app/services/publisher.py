@@ -117,14 +117,25 @@ def validate_daily_metrics(payload: Dict[str, Any]) -> List[str]:
         return errors
 
     reports = reports_service.list_reports()
+    anchor_re = re.compile(r"^[A-Za-z0-9_-]+$")
     for idx, item in enumerate(items):
-        for field in ("value", "label", "sub", "reportMatch", "motif"):
+        for field in ("value", "label", "sub", "motif"):
             if not str(item.get(field, "")).strip():
                 errors.append(f"items[{idx}] 缺少必填字段 {field}")
         if item.get("motif") not in module.VALID_MOTIFS:
             errors.append(f"items[{idx}].motif={item.get('motif')!r} 不在 {sorted(module.VALID_MOTIFS)} 内")
+        prio = str(item.get("priority", "")).strip().upper()
+        if prio and prio not in ("P0", "P1", "P2"):
+            errors.append(f"items[{idx}].priority={prio!r} 必须为 P0/P1/P2 或空串")
+        event_id = str(item.get("eventId") or item.get("event_id") or "").strip()
+        anchor = str(item.get("anchor", "")).strip().lstrip("#")
+        if anchor and not anchor_re.match(anchor):
+            errors.append(f"items[{idx}].anchor={anchor!r} 格式无效")
         match = str(item.get("reportMatch", "")).strip()
-        if match and module.find_report_exact(reports, match) is None:
+        if not match:
+            if prio not in ("P0", "P1") and not event_id:
+                errors.append(f"items[{idx}] 缺少关联报告 reportMatch")
+        elif module.find_report_exact(reports, match) is None:
             errors.append(f"items[{idx}].reportMatch={match!r} 未命中任何报告")
     return errors
 

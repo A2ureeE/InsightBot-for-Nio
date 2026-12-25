@@ -32,8 +32,11 @@ class MetricItem(BaseModel):
     value: str
     label: str
     sub: str
-    reportMatch: str
+    reportMatch: str = ""
     motif: str
+    priority: str = ""
+    eventId: str = ""
+    anchor: str = ""
 
 
 class DailyMetricsPayload(BaseModel):

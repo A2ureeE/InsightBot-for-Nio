@@ -792,6 +792,19 @@ body.is-reader .site-header {
   box-shadow: 0 18px 36px rgba(5, 11, 39, 0.09);
 }
 
+.metric-card.is-pending,
+.metric-card.is-pending:hover {
+  cursor: default;
+  transform: none;
+  background: linear-gradient(160deg, #ebf0f6 0%, #e0e8f2 100%);
+  border-color: rgba(5, 11, 39, 0.14);
+  box-shadow: none;
+}
+
+.metric-card.is-pending:hover .metric-visual {
+  transform: none;
+}
+
 .metric-card:hover .metric-visual {
   transform: scale(1.06);
 }

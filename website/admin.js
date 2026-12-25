@@ -1152,13 +1152,23 @@
   /* ------------------------------ 2. 首页四个关键数字 ------------------------------ */
 
   function metricsPayloadFromForm() {
-    const items = Array.from(document.querySelectorAll(".adm-metric-editor")).map((card) => ({
-      value: card.querySelector('[data-field="value"]').value.trim(),
-      label: card.querySelector('[data-field="label"]').value.trim(),
-      sub: card.querySelector('[data-field="sub"]').value.trim(),
-      reportMatch: card.querySelector('[data-field="reportMatch"]').value.trim(),
-      motif: card.querySelector('[data-field="motif"]').value,
-    }));
+    const items = Array.from(document.querySelectorAll(".adm-metric-editor")).map((card) => {
+      const idx = Number(card.dataset.idx);
+      const prev = state.metrics?.items?.[idx] || {};
+      const priority = card.querySelector('[data-field="priority"]')?.value || "";
+      const anchor = (card.querySelector('[data-field="anchor"]')?.value || "").trim().replace(/^#+/, "");
+      const eventId = (card.querySelector('[data-field="eventId"]')?.value || prev.eventId || prev.event_id || "").trim();
+      return {
+        value: card.querySelector('[data-field="value"]').value.trim(),
+        label: card.querySelector('[data-field="label"]').value.trim(),
+        sub: card.querySelector('[data-field="sub"]').value.trim(),
+        priority,
+        eventId,
+        reportMatch: card.querySelector('[data-field="reportMatch"]').value.trim(),
+        anchor,
+        motif: card.querySelector('[data-field="motif"]').value,
+      };
+    });
     return {
       date: ($("adm-metrics-date").value || "").trim(),
       sourceReport: ($("adm-metrics-source").value || "").trim(),
@@ -1187,11 +1197,20 @@
       .join("");
 
     document.querySelectorAll(".adm-metric-editor").forEach((card, idx) => {
-      const match = payload.items[idx].reportMatch;
-      const hit = matchReport(match);
+      const m = payload.items[idx];
+      const match = m.reportMatch;
+      const prio = (m.priority || "").toUpperCase();
+      const anchor = (m.anchor || "").trim();
+      const hit = match ? matchReport(match) : null;
       const badge = card.querySelector(".adm-match-badge");
       if (!badge) return;
-      badge.textContent = hit ? `命中：${hit.title}` : match ? "未命中任何报告" : "未填写";
+      if (hit) {
+        badge.textContent = `命中：${hit.title}${prio === "P2" && anchor ? "#" + anchor : ""}`;
+      } else if (!match && (prio === "P0" || prio === "P1" || m.eventId)) {
+        badge.textContent = "专题待发布（留空）";
+      } else {
+        badge.textContent = match ? "未命中任何报告" : "未填写";
+      }
       badge.title = badge.textContent;
       badge.classList.toggle("adm-badge--ok", Boolean(hit));
       badge.classList.toggle("adm-badge--warn", !hit);
@@ -1203,8 +1222,11 @@
     if (!wrap) return;
     const items = (payload && Array.isArray(payload.items) ? payload.items : []).slice(0, 4);
     wrap.innerHTML = items
-      .map(
-        (item, idx) => `
+      .map((item, idx) => {
+        const prio = String(item.priority || "").trim().toUpperCase();
+        const eventId = String(item.eventId || item.event_id || "").trim();
+        const anchor = String(item.anchor || "").trim().replace(/^#+/, "");
+        return `
       <div class="adm-card adm-metric-editor" data-idx="${idx}">
         <div class="adm-metric-editor-head">
           <span class="adm-label">BOX ${String(idx + 1).padStart(2, "0")}</span>
@@ -1231,13 +1253,27 @@
             <label class="adm-label">副说明 (sub)</label>
             <input class="adm-input" data-field="sub" type="text" value="${escapeHtml(item.sub)}" />
           </div>
+          <div class="adm-field">
+            <label class="adm-label">级别 (priority)</label>
+            <select class="adm-input" data-field="priority">
+              <option value="" ${!prio ? "selected" : ""}>自动</option>
+              <option value="P0" ${prio === "P0" ? "selected" : ""}>P0（直进专题）</option>
+              <option value="P1" ${prio === "P1" ? "selected" : ""}>P1（直进专题）</option>
+              <option value="P2" ${prio === "P2" ? "selected" : ""}>P2（日报小标题）</option>
+            </select>
+          </div>
+          <div class="adm-field">
+            <label class="adm-label">日报小标题锚点 (anchor)</label>
+            <input class="adm-input adm-input--mono" data-field="anchor" type="text" placeholder="仅 P2，如 brief-3" value="${escapeHtml(anchor)}" />
+          </div>
         </div>
         <div class="adm-field adm-field--mb0">
-          <label class="adm-label">关联报告关键词 (reportMatch)</label>
+          <label class="adm-label">关联报告关键词 (reportMatch，P0/P1 未发可留空)</label>
           <input class="adm-input adm-input--mono" data-field="reportMatch" type="text" value="${escapeHtml(item.reportMatch)}" />
+          <input type="hidden" data-field="eventId" value="${escapeHtml(eventId)}" />
         </div>
-      </div>`
-      )
+      </div>`;
+      })
       .join("");
 
     wrap.querySelectorAll("input, select").forEach((el) => {
@@ -1274,7 +1310,7 @@
     const editors = document.querySelectorAll(".adm-metric-editor");
     for (const [idx, item] of payload.items.entries()) {
       const card = editors[idx];
-      for (const field of ["value", "label", "sub", "reportMatch", "motif"]) {
+      for (const field of ["value", "label", "sub", "motif"]) {
         if (!item[field]) {
           return {
             msg: `BOX ${idx + 1} 缺少必填字段「${field}」`,
@@ -1285,7 +1321,18 @@
       if (!MOTIFS.includes(item.motif)) {
         return { msg: `BOX ${idx + 1} 的几何图形 motif 非法`, el: card?.querySelector('[data-field="motif"]') };
       }
-      if (!matchReport(item.reportMatch)) {
+      const prio = (item.priority || "").toUpperCase();
+      if (item.anchor && !/^[A-Za-z0-9_-]+$/.test(item.anchor)) {
+        return { msg: `BOX ${idx + 1} 的锚点 anchor 格式非法（如 brief-3）`, el: card?.querySelector('[data-field="anchor"]') };
+      }
+      if (!item.reportMatch) {
+        if (prio !== "P0" && prio !== "P1" && !item.eventId) {
+          return {
+            msg: `BOX ${idx + 1} 缺少关联报告 reportMatch（仅 P0/P1 待发布允许留空）`,
+            el: card?.querySelector('[data-field="reportMatch"]'),
+          };
+        }
+      } else if (!matchReport(item.reportMatch)) {
         return {
           msg: `BOX ${idx + 1} 的 reportMatch「${item.reportMatch}」未命中任何报告`,
           el: card?.querySelector('[data-field="reportMatch"]'),

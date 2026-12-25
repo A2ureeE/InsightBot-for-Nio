@@ -277,17 +277,76 @@
   }
 
   // Helpers
-  function findReportByMatch(keyword) {
-    if (!keyword) return REPORTS[0];
+  function findReportExactInList(keyword, inventory = REPORTS) {
+    if (!keyword || !Array.isArray(inventory) || inventory.length === 0) return null;
     return (
-      REPORTS.find(
+      inventory.find(
         (r) =>
           r.id === keyword ||
-          r.filename.includes(keyword) ||
-          r.title.includes(keyword) ||
-          r.relPath.includes(keyword)
-      ) || REPORTS[0]
+          (r.filename || "").includes(keyword) ||
+          (r.title || "").includes(keyword) ||
+          (r.relPath || "").includes(keyword)
+      ) || null
     );
+  }
+
+  function findReportByMatch(keyword) {
+    if (!keyword) return REPORTS[0];
+    return findReportExactInList(keyword, REPORTS) || REPORTS[0];
+  }
+
+  function isPeriodicReportItem(r) {
+    return Boolean(r && (r.track === "daily" || Array.isArray(r.eventIds)));
+  }
+
+  function normalizeAnchorId(raw) {
+    return String(raw || "").trim().replace(/^#+/, "");
+  }
+
+  function resolveMetricTarget(m, inventory = REPORTS, sourceReport = "") {
+    const item = m && typeof m === "object" ? m : {};
+    const priority = String(item.priority || "").trim().toUpperCase();
+    const eventId = String(item.eventId || item.event_id || "").trim();
+    const match = String(item.reportMatch || item.reportId || item.match || "").trim();
+    const anchor = normalizeAnchorId(item.anchor);
+    const list = Array.isArray(inventory) ? inventory : [];
+
+    // P0/P1: always jump to standalone topic article; stay empty/pending if unpublished
+    if (priority === "P0" || priority === "P1") {
+      if (eventId) {
+        const byEvent = list.find((r) => r.eventId === eventId && ["P0", "P1"].includes(r.priority));
+        if (byEvent) return { report: byEvent, anchor: "", pending: false };
+      }
+      if (match) {
+        const byMatch = findReportExactInList(match, list);
+        if (byMatch && !isPeriodicReportItem(byMatch)) {
+          return { report: byMatch, anchor: "", pending: false };
+        }
+      }
+      return { report: null, anchor: "", pending: true };
+    }
+
+    // P2: jump to periodic brief and scroll to its matching heading anchor
+    if (priority === "P2") {
+      const srcFallback = String(sourceReport || DAILY_METRICS?.sourceReport || "")
+        .split("/")
+        .pop()
+        .replace(/\.md$/i, "");
+      const key = match || srcFallback;
+      const byBrief = key ? findReportExactInList(key, list) : null;
+      return { report: byBrief, anchor: byBrief ? anchor : "", pending: !byBrief };
+    }
+
+    // Legacy entries without explicit priority
+    if (eventId) {
+      const byEvent = list.find((r) => r.eventId === eventId && ["P0", "P1"].includes(r.priority));
+      if (byEvent) return { report: byEvent, anchor: "", pending: false };
+    }
+    if (match) {
+      const byMatch = findReportExactInList(match, list);
+      if (byMatch) return { report: byMatch, anchor: isPeriodicReportItem(byMatch) ? anchor : "", pending: false };
+    }
+    return { report: null, anchor: "", pending: true };
   }
 
   function escapeHtml(str) {
@@ -697,10 +756,18 @@
       if (badge) badge.textContent = `daily_metrics.json · ${metricsPayload.date}`;
     }
 
+    const targets = items.map((m) => resolveMetricTarget(m, REPORTS, metricsPayload?.sourceReport));
+
     grid.innerHTML = items
-      .map(
-        (m, idx) => `
-      <button type="button" class="metric-card" data-metric-idx="${idx}">
+      .map((m, idx) => {
+        const target = targets[idx];
+        const pending = Boolean(target?.pending || !target?.report);
+        const cls = pending ? "metric-card is-pending" : "metric-card";
+        const attrs = pending
+          ? ' disabled aria-disabled="true" title="专题报告整理中，上线后自动开放阅读"'
+          : "";
+        return `
+      <button type="button" class="${cls}" data-metric-idx="${idx}"${attrs}>
         <span class="corner-pixel corner-pixel--bottom" aria-hidden="true"></span>
         <div class="metric-numeral scroll-reveal-text" data-reveal-text data-reveal-mode="light" data-reveal-split="char">${escapeHtml(m.value || "-")}</div>
         <div class="metric-visual">${renderMotif(m.motif || defaultMotifs[idx % 4])}</div>
@@ -709,8 +776,8 @@
           <div class="metric-sub">${escapeHtml(m.sub || "")}</div>
         </div>
       </button>
-    `
-      )
+    `;
+      })
       .join("");
 
     // Register newly rendered metric numerals into the scroll-scrubbed blue-wave reveal
@@ -719,16 +786,15 @@
     });
 
     grid.querySelectorAll(".metric-card").forEach((card) => {
-      const m = items[Number(card.dataset.metricIdx)];
+      const target = targets[Number(card.dataset.metricIdx)];
+      if (!target || target.pending || !target.report) return;
       const prefetch = () => {
-        const report = findReportByMatch(m.reportMatch || m.reportId || m.match || "");
-        if (report) prefetchReportContent(report.id, 60);
+        prefetchReportContent(target.report.id, 60);
       };
       card.addEventListener("pointerenter", prefetch);
       card.addEventListener("focus", prefetch);
       card.addEventListener("click", () => {
-        const report = findReportByMatch(m.reportMatch || m.reportId || m.match || "");
-        if (report) openReport(report.id);
+        openReport(target.report.id, target.anchor);
       });
     });
   }
@@ -1918,7 +1984,7 @@
               url
             ) && !url.includes("..");
           if (found) html = `<a href="#/report/${encodeURIComponent(found.id)}" data-internal-report="${escapeHtml(found.id)}">${desc}</a>`;
-          else if (image && (web || local)) html = `<img src="${src}" alt="${desc}" loading="lazy" decoding="async" referrerpolicy="no-referrer" />`;
+          else if (image && (web || local)) html = `<img src="${src}" alt="${desc}" decoding="async" referrerpolicy="no-referrer" />`;
           else if (!image && (web || local || url.startsWith("#") || /^mailto:/i.test(url))) html = `<a href="${src}" target="_blank" rel="noopener noreferrer">${desc}</a>`;
           else html = desc;
         }
@@ -2302,6 +2368,142 @@
   let activeReturnCite = null;
   let refHighlightTimer = null;
   let citeHighlightTimer = null;
+  let activeJumpCleanup = null;
+  let pendingReaderAnchor = "";
+  let pendingPortalScrollSelector = "";
+
+  function cancelActiveJump() {
+    if (typeof activeJumpCleanup === "function") {
+      const cleanup = activeJumpCleanup;
+      activeJumpCleanup = null;
+      cleanup();
+    }
+  }
+
+  function computeTargetScrollY(targetEl, block = "start") {
+    const rect = targetEl.getBoundingClientRect();
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    let rawTop;
+    if (block === "center") {
+      const offset = Math.max(72, (window.innerHeight - rect.height) / 2);
+      rawTop = window.scrollY + rect.top - offset;
+    } else {
+      const marginTop = parseFloat(window.getComputedStyle(targetEl).scrollMarginTop) || 96;
+      rawTop = window.scrollY + rect.top - marginTop;
+    }
+    return Math.min(maxScroll, Math.max(0, Math.round(rawTop)));
+  }
+
+  // Keep target aligned while intervening images settle their layout height.
+  function scrollToReaderTarget(targetEl, { block = "start", instant = false, scopeEl = null } = {}) {
+    if (!targetEl || !document.contains(targetEl)) return;
+    cancelActiveJump();
+
+    const useInstant = Boolean(instant || reducedMotion());
+    const startTime = performance.now();
+    const root = scopeEl || targetEl.closest(".reader-prose") || document.getElementById("reader-content");
+    let rafId = null;
+    let settleTimer = null;
+    let hardStopTimer = null;
+    let resizeObs = null;
+    let stopped = false;
+
+    const precedingImgs = root
+      ? Array.from(root.querySelectorAll("img")).filter(
+          (img) => !img.complete && Boolean(img.compareDocumentPosition(targetEl) & Node.DOCUMENT_POSITION_FOLLOWING)
+        )
+      : [];
+    let pendingImgCount = precedingImgs.length;
+
+    const onUserInterrupt = (e) => {
+      if (e.type === "keydown") {
+        if (!["ArrowUp", "ArrowDown", "PageUp", "PageDown", " ", "Home", "End"].includes(e.key)) return;
+      }
+      cancelActiveJump();
+    };
+
+    const imgListeners = [];
+    const cleanup = () => {
+      if (stopped) return;
+      stopped = true;
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (settleTimer !== null) clearTimeout(settleTimer);
+      if (hardStopTimer !== null) clearTimeout(hardStopTimer);
+      if (resizeObs) resizeObs.disconnect();
+      imgListeners.forEach(({ img, fn }) => {
+        img.removeEventListener("load", fn);
+        img.removeEventListener("error", fn);
+      });
+      window.removeEventListener("wheel", onUserInterrupt);
+      window.removeEventListener("touchstart", onUserInterrupt);
+      window.removeEventListener("pointerdown", onUserInterrupt);
+      window.removeEventListener("keydown", onUserInterrupt);
+      if (activeJumpCleanup === cleanup) activeJumpCleanup = null;
+    };
+
+    const align = (preferInstant) => {
+      if (stopped || !document.contains(targetEl)) return;
+      const desiredY = computeTargetScrollY(targetEl, block);
+      if (Math.abs(window.scrollY - desiredY) <= 4) return;
+      window.scrollTo({
+        top: desiredY,
+        behavior: preferInstant ? "instant" : "smooth",
+      });
+    };
+
+    const scheduleAlign = () => {
+      if (stopped || rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        const elapsed = performance.now() - startTime;
+        align(useInstant || elapsed >= 420);
+      });
+    };
+
+    const scheduleSettle = (delay) => {
+      if (settleTimer !== null) clearTimeout(settleTimer);
+      settleTimer = setTimeout(cleanup, delay);
+    };
+
+    activeJumpCleanup = cleanup;
+
+    // Initial jump (skip if body scroll is still locked; stopArticleTransition will re-align)
+    if (document.body.style.overflow !== "hidden") {
+      align(useInstant);
+    }
+
+    if (typeof ResizeObserver === "function" && root) {
+      resizeObs = new ResizeObserver(() => {
+        scheduleAlign();
+        if (pendingImgCount === 0) scheduleSettle(400);
+      });
+      resizeObs.observe(root);
+    }
+
+    precedingImgs.forEach((img) => {
+      try {
+        img.loading = "eager";
+      } catch (_) {
+        // ignore readonly engines
+      }
+      const fn = () => {
+        pendingImgCount = Math.max(0, pendingImgCount - 1);
+        scheduleAlign();
+        if (pendingImgCount === 0) scheduleSettle(400);
+      };
+      img.addEventListener("load", fn, { once: true });
+      img.addEventListener("error", fn, { once: true });
+      imgListeners.push({ img, fn });
+    });
+
+    window.addEventListener("wheel", onUserInterrupt, { passive: true });
+    window.addEventListener("touchstart", onUserInterrupt, { passive: true });
+    window.addEventListener("pointerdown", onUserInterrupt, { passive: true });
+    window.addEventListener("keydown", onUserInterrupt, { passive: true });
+
+    if (pendingImgCount === 0) scheduleSettle(useInstant ? 450 : 650);
+    hardStopTimer = setTimeout(cleanup, 3500);
+  }
 
   function isCompactTocViewport() {
     return (
@@ -2417,7 +2619,7 @@
         setActiveTocItem(h2.id);
         setTocDrawerOpen(false);
         h2.focus({ preventScroll: true });
-        h2.scrollIntoView({ behavior: "smooth", block: "start" });
+        scrollToReaderTarget(h2, { block: "start" });
       });
       frag.appendChild(a);
       readerTocItems.push({ id: h2.id, headingEl: h2, linkEl: a });
@@ -2463,21 +2665,8 @@
     if (proseEl?.id === "reader-content") {
       showRefReturn(key, linkEl.id);
     }
-    const alignTarget = (behavior) => {
-      refEl.scrollIntoView({ behavior, block: "center" });
-    };
     refEl.focus({ preventScroll: true });
-    alignTarget("smooth");
-    // Re-align once intervening lazy-loaded images settle their layout height
-    [450, 950].forEach((delay) => {
-      setTimeout(() => {
-        if (!document.contains(refEl) || activeReturnCite?.key !== key) return;
-        const rect = refEl.getBoundingClientRect();
-        if (rect.top < 72 || rect.bottom > window.innerHeight - 40) {
-          alignTarget("smooth");
-        }
-      }, delay);
-    });
+    scrollToReaderTarget(refEl, { block: "center", scopeEl: proseEl });
     flashHighlight(refEl, "is-ref-highlight", "ref");
   }
 
@@ -2495,7 +2684,7 @@
     if (!citeEl) return;
 
     hideRefReturn();
-    citeEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    scrollToReaderTarget(citeEl, { block: "center", scopeEl: scope });
     flashHighlight(citeEl.closest("sup") || citeEl, "is-cite-highlight", "cite");
   }
 
@@ -2971,11 +3160,54 @@
   /* ========================================================================
      10. ROUTING: PORTAL (#/), READER (#/report/<id>), BOT INFO (#/bot)
      ======================================================================== */
-  function openReport(id) {
-    window.location.hash = `#/report/${encodeURIComponent(id)}`;
+  function openReport(id, anchor = "") {
+    const cleanAnchor = normalizeAnchorId(anchor);
+    const suffix = cleanAnchor ? `?anchor=${encodeURIComponent(cleanAnchor)}` : "";
+    window.location.hash = `#/report/${encodeURIComponent(id)}${suffix}`;
+  }
+
+  function parseReportHash(hash) {
+    const raw = String(hash || "");
+    if (!raw.startsWith("#/report/")) return { id: "", anchor: "" };
+    const rest = raw.slice("#/report/".length);
+    const qIdx = rest.indexOf("?");
+    const idPart = qIdx >= 0 ? rest.slice(0, qIdx) : rest;
+    let anchor = "";
+    if (qIdx >= 0) {
+      const params = new URLSearchParams(rest.slice(qIdx + 1));
+      anchor = normalizeAnchorId(params.get("anchor") || "");
+    }
+    return {
+      id: decodeURIComponent(idPart),
+      anchor,
+    };
   }
 
   let articleFrame = null;
+
+  function flushPendingNavigationScroll() {
+    if (currentReportId && pendingReaderAnchor) {
+      const targetAnchor = pendingReaderAnchor;
+      pendingReaderAnchor = "";
+      const scope = document.getElementById("reader-content");
+      const targetEl = scope?.querySelector(`#${CSS.escape(targetAnchor)}`) || document.getElementById(targetAnchor);
+      if (targetEl) {
+        targetEl.focus({ preventScroll: true });
+        scrollToReaderTarget(targetEl, { block: "start", instant: true, scopeEl: scope });
+        if (targetEl.tagName === "H2") setActiveTocItem(targetEl.id);
+        flashHighlight(targetEl, "is-ref-highlight", "ref");
+      }
+      return;
+    }
+    if (!currentReportId && pendingPortalScrollSelector) {
+      const sel = pendingPortalScrollSelector;
+      pendingPortalScrollSelector = "";
+      requestAnimationFrame(() => {
+        const el = document.querySelector(sel);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+  }
 
   function stopArticleTransition() {
     if (articleFrame === null) return;
@@ -2983,6 +3215,7 @@
     articleFrame = null;
     document.getElementById("article-transition").hidden = true;
     document.body.style.overflow = "";
+    flushPendingNavigationScroll();
   }
 
   // Swap views behind the opaque surface. Only forward navigation shows the mark.
@@ -3039,21 +3272,36 @@
     if (direct) render();
   }
 
-  function enterReader(id) {
+  function enterReader(id, anchor = "") {
+    const cleanAnchor = normalizeAnchorId(anchor);
     document.getElementById("portal-main").classList.remove("is-returning");
     document.getElementById("site-header").classList.remove("is-returning");
-    if (!REPORTS.length || currentReportId === id) return showReader(id);
+    if (!REPORTS.length) {
+      pendingReaderAnchor = cleanAnchor;
+      return showReader(id, 0, cleanAnchor);
+    }
+    if (currentReportId === id) {
+      if (cleanAnchor) {
+        pendingReaderAnchor = cleanAnchor;
+        flushPendingNavigationScroll();
+        return;
+      }
+      return showReader(id, 0, "");
+    }
 
     // Browser Back to the originating bulletin should match its return button.
     const origin = loadBriefOrigin();
-    const returning = origin?.targetId === currentReportId && origin?.briefId === id;
+    const returning = !cleanAnchor && origin?.targetId === currentReportId && origin?.briefId === id;
     const scrollY = returning && Number.isFinite(origin.scrollY) ? origin.scrollY : 0;
-    transitionArticle(() => showReader(id, scrollY), { returning });
+    pendingReaderAnchor = cleanAnchor;
+    transitionArticle(() => showReader(id, scrollY, cleanAnchor), { returning });
   }
 
   function showPortal() {
     const wasSubView = document.body.classList.contains("is-reader");
     const fromReport = currentReportId !== null;
+    cancelActiveJump();
+    pendingReaderAnchor = "";
     window.__DC_BOT_INFO__?.onLeave?.();
     closeImageLightbox(true);
     setTocDrawerOpen(false);
@@ -3067,7 +3315,11 @@
     document.getElementById("bot-view").hidden = true;
     document.title = "DC INSIGHT — Digital Cockpit Bot 知识库";
 
-    if (wasSubView) {
+    if (pendingPortalScrollSelector) {
+      if (document.body.style.overflow !== "hidden") {
+        flushPendingNavigationScroll();
+      }
+    } else if (wasSubView) {
       window.scrollTo({ top: lastPortalScrollY, behavior: "instant" });
     }
     if (wasSubView && !fromReport) {
@@ -3164,9 +3416,10 @@
     });
   }
 
-  function renderReaderBody(report, contentText, scrollY) {
+  function renderReaderBody(report, contentText, scrollY, anchor = "") {
     const contentEl = document.getElementById("reader-content");
     if (!contentEl) return;
+    cancelActiveJump();
     closeImageLightbox(true);
     lastCiteByKey.clear();
     hideRefReturn();
@@ -3227,11 +3480,30 @@
         openReport(targetId);
       });
     });
-    window.scrollTo({ top: scrollY, behavior: "instant" });
+    const cleanAnchor = normalizeAnchorId(anchor || pendingReaderAnchor);
+    if (cleanAnchor) {
+      const targetEl = contentEl.querySelector(`#${CSS.escape(cleanAnchor)}`) || document.getElementById(cleanAnchor);
+      if (targetEl) {
+        pendingReaderAnchor = articleFrame !== null ? cleanAnchor : "";
+        targetEl.focus({ preventScroll: true });
+        if (document.body.style.overflow !== "hidden") {
+          scrollToReaderTarget(targetEl, { block: "start", instant: true, scopeEl: contentEl });
+          if (targetEl.tagName === "H2") setActiveTocItem(targetEl.id);
+          flashHighlight(targetEl, "is-ref-highlight", "ref");
+        }
+      } else {
+        pendingReaderAnchor = "";
+        window.scrollTo({ top: scrollY, behavior: "instant" });
+      }
+    } else {
+      window.scrollTo({ top: scrollY, behavior: "instant" });
+    }
     updateReaderProgress();
   }
 
-  function showReader(id, scrollY = 0) {
+  function showReader(id, scrollY = 0, anchor = "") {
+    const cleanAnchor = normalizeAnchorId(anchor);
+    if (cleanAnchor) pendingReaderAnchor = cleanAnchor;
     if (!REPORTS.length && !indexLoaded) {
       currentReportId = id;
       window.__DC_BOT_INFO__?.onLeave?.();
@@ -3323,7 +3595,7 @@
 
     const cached = getCachedContent(report);
     if (typeof cached === "string") {
-      renderReaderBody(report, cached, scrollY);
+      renderReaderBody(report, cached, scrollY, cleanAnchor);
       return;
     }
 
@@ -3340,7 +3612,7 @@
     ensureReportContent(report)
       .then((contentText) => {
         if (loadToken !== readerLoadToken || currentReportId !== report.id) return;
-        renderReaderBody(report, contentText, scrollY);
+        renderReaderBody(report, contentText, scrollY, cleanAnchor);
       })
       .catch(() => {
         if (loadToken !== readerLoadToken || currentReportId !== report.id) return;
@@ -3363,7 +3635,8 @@
     if (hasRoutedOnce) stopSweep();
     const hash = window.location.hash || "#/";
     if (hash.startsWith("#/report/")) {
-      enterReader(decodeURIComponent(hash.slice("#/report/".length)));
+      const { id, anchor } = parseReportHash(hash);
+      enterReader(id, anchor);
     } else if (hash === "#/bot" || hash.startsWith("#/bot/")) {
       showBotInfo();
     } else if (currentReportId !== null) {
@@ -3376,10 +3649,8 @@
 
   function scrollToSelector(sel) {
     if (window.location.hash.startsWith("#/report/") || window.location.hash === "#/bot") {
+      pendingPortalScrollSelector = sel;
       window.location.hash = "#/";
-      setTimeout(() => {
-        document.querySelector(sel)?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 80);
     } else {
       document.querySelector(sel)?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -3540,6 +3811,7 @@
     }
 
     updateGlobalStats();
+    renderMetrics(DAILY_METRICS);
     renderFilters();
     renderArchive();
     const dbStatus = document.getElementById("prompt-db-status");
@@ -3674,12 +3946,15 @@
   // Section & citation navigation stays inside the current reader route.
   document.addEventListener("click", (event) => {
     const briefLink = event.target.closest?.('a[href^="#brief-"]');
-    if (briefLink && briefLink.closest(".reader-prose")) {
+    const briefProse = briefLink?.closest(".reader-prose");
+    if (briefLink && briefProse) {
       event.preventDefault();
-      const target = document.getElementById(briefLink.getAttribute("href").slice(1));
+      const targetId = briefLink.getAttribute("href").slice(1);
+      const target = briefProse.querySelector(`#${CSS.escape(targetId)}`) || document.getElementById(targetId);
       if (target) {
         target.focus({ preventScroll: true });
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        scrollToReaderTarget(target, { block: "start", scopeEl: briefProse });
+        if (target.tagName === "H2") setActiveTocItem(target.id);
       }
       return;
     }
@@ -3699,6 +3974,8 @@
     window.DCSetReportsIndex = (list) => {
       REPORTS = hydrateReports(list || []);
     };
+    window.DCResolveMetricTarget = resolveMetricTarget;
+    window.DCParseReportHash = parseReportHash;
     window.DCMarkdown = (content, report = {}) => {
       const edited = report.content !== content;
       const draft = edited ? {...report, content, summary:""} : report;
