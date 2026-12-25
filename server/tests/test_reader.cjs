@@ -64,4 +64,53 @@ const tP2 = resolveTarget({ priority: "P2", reportMatch: "2026-12-25_技术洞�
 assert.equal(tP2.pending, false);
 assert.equal(tP2.report.id, "brief-2026");
 assert.equal(tP2.anchor, "brief-3");
-console.log("PASS", n, "published article openings, daily overview, anchors, illustration, eager images, metric routing and later article links");
+
+// Verify clean site-label extraction & brief source metadata rendering
+const extractSiteLabel = ctx.window.DCExtractSiteLabel;
+const siteCases = [
+  ["https://www.sohu.com/a/123", "sohu"],
+  ["https://zhuanlan.zhihu.com/p/456", "zhihu"],
+  ["https://www.ithome.com/1/047/067.htm", "ithome"],
+  ["https://mp.weixin.qq.com/s/abc", "weixin"],
+  ["https://finance.sina.com.cn/tech/1.shtml", "sina"],
+  ["https://www.autohome.com.cn/news/1.html", "autohome"],
+  ["https://eetimes.itmedia.co.jp/ee/articles/1", "eetimes"],
+  ["https://www.news.cn/auto/1.htm", "news.cn"],
+  ["https://blog.google/technology/ai/", "google"],
+  ["https://github.com/OpenBMB/MiniCPM-o", "github"],
+  ["https://help.openai.com/en/articles/1", "openai"],
+  ["https://c.m.163.com/news/a/1.html", "163"],
+];
+for (const [u, expected] of siteCases) {
+  assert.equal(extractSiteLabel(u).siteLabel, expected, u);
+}
+const dirty = extractSiteLabel("https://deploymentsafety.openai.com/sound（官方 PDF：https://deploymentsafety.openai.com/sound/sound.pdf）");
+assert.equal(dirty.siteLabel, "openai");
+assert.equal(dirty.cleanUrl, "https://deploymentsafety.openai.com/sound");
+
+const briefSrcMd =
+  "# 2026-12-25 技术洞察日报\n\n> **今日导语**　导语测试。\n\n## 今日一览\n\n- [面壁](#brief-1)\n- [IDC](#brief-2)\n\n" +
+  "## 面壁\n\n" +
+  "**分类与级别**：跨界大模型与语音/OS Agent · `P0`｜**发布日期与来源**：2026 年 12 月 23 日｜" +
+  "[公开报道](https://github.com/OpenBMB/MiniCPM-o/blob/minicpm-o-5_5/docs/minicpm_o5dot5_zh.md)、" +
+  "[公开报道](https://github.com/OpenBMB/MiniCPM-o)、" +
+  "[公开报道](https://github.com/OpenBMB/MiniCPM-o/blob/minicpm-o-5_5/docs/DuFlex.md)、" +
+  "[公开报道](https://github.com/OpenBMB/MiniCPM-o/blob/minicpm-o-5_5/docs/api.md)、" +
+  "[公开报道](https://www.stdaily.com/web/gdxw/2026-12/24/content_635713.html)、" +
+  "[公开报道](https://www.ithome.com/1/046/442.htm)、" +
+  "[公开报道](https://deploymentsafety.openai.com/sound（官方 PDF：https://deploymentsafety.openai.com/sound/sound.pdf）)\n\n" +
+  "- 正文保留 [IDC 官方博客](https://www.idc.com/x)，泛称 [公开报道](https://www.ithome.com/x) 兜底。\n\n" +
+  "## IDC\n\n" +
+  "**分类与级别**：其他动态 · `P2`｜**发布日期与来源**：2026 年 12 月 22 日｜" +
+  "[座舱AI从听得懂走向办得成：IDC发布超长标题](https://www.idc.com/resource-center/blog/test)、" +
+  "[IDC：2026年中国智能座舱初步具备L3能力 - IT之家](https://www.ithome.com/1/045/123.htm)\n";
+const briefSrcHtml = render(briefSrcMd, { filename: "2026-12-25_技术洞察日报.md", content: briefSrcMd });
+assert(!briefSrcHtml.includes(">公开报道<"), "should never render generic 公开报道 link text");
+for (const label of ["github·1", "github·2", "github·3", "github·4", "stdaily", "ithome", "openai", "idc"]) {
+  assert(briefSrcHtml.includes(`>${label}</a>`), `missing site label: ${label}`);
+}
+assert(briefSrcHtml.includes('href="https://deploymentsafety.openai.com/sound"'), "dirty URL must be sanitized");
+assert(briefSrcHtml.includes('title="座舱AI从听得懂走向办得成：IDC发布超长标题 (idc.com)"'), "tooltip must preserve original title");
+assert(briefSrcHtml.includes(">IDC 官方博客</a>"), "body inline link text must be preserved");
+assert(briefSrcHtml.includes('href="https://www.ithome.com/x" target="_blank" rel="noopener noreferrer">ithome</a>'), "generic inline link should fall back to site name");
+console.log("PASS", n, "published article openings, daily overview, anchors, illustration, eager images, metric routing, site labels and later article links");

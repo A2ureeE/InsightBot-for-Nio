@@ -3125,6 +3125,10 @@ body.is-reader .site-header {
   text-decoration-color: var(--r-link-hover);
 }
 
+.reader-prose a.brief-source-link {
+  white-space: nowrap;
+}
+
 .reader-prose code {
   font-family: var(--font-mono);
   font-size: 0.84em;

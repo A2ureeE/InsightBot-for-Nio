@@ -1926,6 +1926,96 @@
     return { url, trailing };
   }
 
+  const MULTI_PART_TLDS = new Set([
+    "com.cn", "net.cn", "org.cn", "gov.cn", "edu.cn",
+    "co.jp", "ne.jp", "or.jp", "go.jp", "ac.jp",
+    "co.kr", "or.kr", "go.kr", "ne.kr",
+    "co.uk", "org.uk", "gov.uk", "ac.uk",
+    "com.tw", "org.tw", "gov.tw", "edu.tw", "net.tw",
+    "com.hk", "org.hk", "gov.hk", "edu.hk",
+    "com.sg", "com.au", "com.br", "co.in",
+  ]);
+  const SITE_HOST_OVERRIDES = {
+    "mp.weixin.qq.com": "weixin",
+    "eetimes.itmedia.co.jp": "eetimes",
+    "news.cn": "news.cn",
+    "blog.google": "google",
+  };
+  const BRIEF_META_SOURCE_RE =
+    /^(\*\*分类与级别\*\*.*?\*\*发布日期与来源\*\*\s*[：:][^｜|]*[｜|]|\*\*发布日期与来源\*\*\s*[：:][^｜|]*[｜|])(.*)$/;
+
+  function sanitizePublicUrl(rawUrl) {
+    const str = String(rawUrl || "").trim();
+    const m = /^(https?:\/\/[^\s<>"'\\（）()【】《》，。；、]+)/i.exec(str);
+    if (!m) return "";
+    return m[1].replace(/[.,;:!?。；，、]+$/, "");
+  }
+
+  function extractSiteLabel(rawUrl) {
+    const cleanUrl = sanitizePublicUrl(rawUrl);
+    if (!cleanUrl) return { siteLabel: "", cleanUrl: "", hostname: "" };
+    const hm = /^https?:\/\/([^/?#:]+)/i.exec(cleanUrl);
+    if (!hm) return { siteLabel: "", cleanUrl, hostname: "" };
+    const hostname = hm[1].toLowerCase().replace(/^www\./, "");
+    let siteLabel = SITE_HOST_OVERRIDES[hostname] || "";
+    if (!siteLabel) {
+      const parts = hostname.split(".").filter(Boolean);
+      if (parts.length <= 1) {
+        siteLabel = hostname;
+      } else if (parts[parts.length - 1] === "google") {
+        siteLabel = "google";
+      } else if (parts.length >= 3 && MULTI_PART_TLDS.has(`${parts[parts.length - 2]}.${parts[parts.length - 1]}`)) {
+        siteLabel = parts[parts.length - 3];
+      } else {
+        siteLabel = parts[parts.length - 2];
+      }
+    }
+    return { siteLabel, cleanUrl, hostname };
+  }
+
+  function renderBriefSourceMetaParagraph(lineText, ctx) {
+    const m = BRIEF_META_SOURCE_RE.exec(lineText);
+    if (!m) return null;
+    const prefix = m[1];
+    const suffix = m[2];
+    const entries = [];
+    const seenUrls = new Set();
+    const mdLinkRe = /\[([^\]]*)\]\(([^)]+)\)/g;
+    let lm;
+    while ((lm = mdLinkRe.exec(suffix)) !== null) {
+      const info = extractSiteLabel(lm[2]);
+      if (!info.cleanUrl || seenUrls.has(info.cleanUrl)) continue;
+      seenUrls.add(info.cleanUrl);
+      entries.push({ ...info, rawLabel: lm[1].trim() });
+    }
+    if (!entries.length) {
+      const bareRe = /https?:\/\/[^\s<>"'\\（）()【】《》，。；、｜|]+/gi;
+      let bm;
+      while ((bm = bareRe.exec(suffix)) !== null) {
+        const info = extractSiteLabel(bm[0]);
+        if (!info.cleanUrl || seenUrls.has(info.cleanUrl)) continue;
+        seenUrls.add(info.cleanUrl);
+        entries.push({ ...info, rawLabel: "" });
+      }
+    }
+    if (!entries.length) {
+      return `${renderInline(prefix, ctx)}${renderInline(suffix, ctx)}`;
+    }
+    const totals = Object.create(null);
+    for (const ent of entries) {
+      totals[ent.siteLabel] = (totals[ent.siteLabel] || 0) + 1;
+    }
+    const seq = Object.create(null);
+    const linksHtml = entries.map((ent) => {
+      seq[ent.siteLabel] = (seq[ent.siteLabel] || 0) + 1;
+      const displayLabel = totals[ent.siteLabel] > 1 ? `${ent.siteLabel}·${seq[ent.siteLabel]}` : ent.siteLabel;
+      const hasUsefulTitle = ent.rawLabel && ent.rawLabel !== "公开报道" && ent.rawLabel !== ent.siteLabel;
+      const tooltip = hasUsefulTitle ? `${ent.rawLabel} (${ent.hostname})` : ent.cleanUrl;
+      return `<a href="${escapeHtml(ent.cleanUrl)}" class="brief-source-link" target="_blank" rel="noopener noreferrer" title="${escapeHtml(tooltip)}">${escapeHtml(displayLabel)}</a>`;
+    });
+    return `${renderInline(prefix, ctx)}${linksHtml.join("、")}`;
+  }
+
   function renderInline(raw, ctx = null) {
     // Parse markup once. URLs and generated HTML must never be reparsed as Markdown.
     const parts = [];
@@ -1955,6 +2045,7 @@
           const desc = escapeHtml(label);
           const src = escapeHtml(url);
           const found = !image && findReportByFilename(url);
+          const cleanWebUrl = !image ? sanitizePublicUrl(url) : "";
           const web = /^https?:\/\/[^\s<>"\\]+$/i.test(url);
           const local =
             /^(?:\.\/)?(?:[\w\u4e00-\u9fff.-]+\/)*[\w\u4e00-\u9fff.-]+\.(?:svg|jpe?g|png|gif|webp|avif|md)$/i.test(
@@ -1962,7 +2053,12 @@
             ) && !url.includes("..");
           if (found) html = `<a href="#/report/${encodeURIComponent(found.id)}" data-internal-report="${escapeHtml(found.id)}">${desc}</a>`;
           else if (image && (web || local)) html = `<img src="${src}" alt="${desc}" decoding="async" referrerpolicy="no-referrer" />`;
-          else if (!image && (web || local || url.startsWith("#") || /^mailto:/i.test(url))) html = `<a href="${src}" target="_blank" rel="noopener noreferrer">${desc}</a>`;
+          else if (!image && cleanWebUrl) {
+            const safeUrl = escapeHtml(cleanWebUrl);
+            const info = extractSiteLabel(cleanWebUrl);
+            const linkText = label.trim() === "公开报道" && info.siteLabel ? escapeHtml(info.siteLabel) : desc;
+            html = `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer">${linkText}</a>`;
+          } else if (!image && (local || url.startsWith("#") || /^mailto:/i.test(url))) html = `<a href="${src}" target="_blank" rel="noopener noreferrer">${desc}</a>`;
           else html = desc;
         }
         return "\u0000" + (parts.push(html) - 1) + "\u0000";
@@ -2329,7 +2425,9 @@
       const isCaption = followsImage && isExplicitCaptionLine(trimmed, pBuf.length === 1);
       const isUpdatedPara = !isCaption && /^\[UPDATED(?:\s+\d{4}-\d{2}-\d{2})?\]/.test(trimmed);
       const pCls = isCaption ? ' class="reader-caption"' : isUpdatedPara ? ' class="reader-updated-p"' : "";
-      out.push(`<p${pCls}>${renderInline(pBuf.join(" "), ctx)}</p>`);
+      const joinedPara = pBuf.join(" ");
+      const briefMetaHtml = !isCaption && !isUpdatedPara ? renderBriefSourceMetaParagraph(joinedPara, ctx) : null;
+      out.push(`<p${pCls}>${briefMetaHtml !== null ? briefMetaHtml : renderInline(joinedPara, ctx)}</p>`);
     }
 
     return out.join("\n");
@@ -3953,6 +4051,7 @@
     };
     window.DCResolveMetricTarget = resolveMetricTarget;
     window.DCParseReportHash = parseReportHash;
+    window.DCExtractSiteLabel = extractSiteLabel;
     window.DCMarkdown = (content, report = {}) => {
       const edited = report.content !== content;
       const draft = edited ? {...report, content, summary:""} : report;
