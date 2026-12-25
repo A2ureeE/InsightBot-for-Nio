@@ -7,10 +7,13 @@
   let onPublished;
   const dirty = () => current && $("content").value !== current.content.replace(/\r\n/g, "\n");
 
-  function notify(text, error = false) {
+  function notify(text, error = false, level = "", detail = "") {
     const status = document.getElementById("adm-article-status");
     status.textContent = text;
     status.classList.toggle("adm-status--error", error);
+    if (level && window.AdminUI) {
+      window.AdminUI.feedback("article", level, text, detail);
+    }
   }
 
   function refreshControls() {
@@ -18,10 +21,15 @@
     const valid = /^#\s+\S[^\n]*\n\s*\S/.test(source.trim());
     $("length").textContent = source.length.toLocaleString("zh-CN") + " 字符" + (dirty() ? " · 未发布" : "");
     $("save").disabled = busy || !connected || !current?.revision || !dirty() || !valid;
+    const delBtn = $("delete");
+    if (delBtn) {
+      delBtn.disabled = busy || !connected || !current?.revision;
+      delBtn.title = !connected || !current?.revision ? "连接管理后台后可删除文章" : "检查索引关系并删除该文章";
+    }
     $("content").readOnly = busy;
     for (const id of ["upload", "download", "export", "reload"]) $(id).disabled = busy || !current;
     $("hint").textContent = !connected || !current?.revision
-      ? "未连接后台，可预览和下载。连接后才能发布。"
+      ? "未连接后台，可预览和下载。连接后才能发布或删除。"
       : !valid ? "请保留首行 # 标题和正文。"
       : dirty() ? "将更新原文章，保留原链接、等级和发布日期。"
       : "上传只会载入草稿。确认发布后，原链接会显示 UPDATED。";
@@ -114,17 +122,20 @@
     notify("正在读取原稿…");
     try {
       const result = await api.getArticle(id);
-      if (!result.ok) return notify(result.message, true);
+      if (!result.ok) return notify(result.message, true, "error", "请检查网络连接或管理员令牌。");
       if (keepDraft && dirty()) {
         if (result.data.content !== current.content) {
           current.revision = null;
-          return notify("服务端原稿有变化。请先导出草稿，再重新载入原稿。", true);
+          return notify("服务端原稿有变化。请先导出草稿，再重新载入原稿。", true, "warn");
         }
         current = result.data;
-      } else load(result.data);
+      } else {
+        load(result.data);
+        window.AdminUI?.clearFeedback?.("article");
+      }
       notify(result.mode === "remote" ? "已读取原稿" : "本地预览 · 尚未发布");
     } catch (_) {
-      notify("读取失败，已保留原有内容", true);
+      notify("读取失败，已保留原有内容", true, "error");
     } finally {
       busy = false;
       refreshControls();
@@ -142,6 +153,7 @@
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(obj), 1000);
+    window.AdminUI?.toast?.("info", draft ? "草稿已导出" : "原稿已开始下载", link.download);
   }
 
   async function upload() {
@@ -149,7 +161,7 @@
     $("upload-file").value = "";
     if (!file || !current || busy) return;
     if (!/\.(md|markdown)$/i.test(file.name) || file.size > 256 * 1024)
-      return notify("请选择不超过 256 KB 的 Markdown 文件", true);
+      return notify("请选择不超过 256 KB 的 Markdown 文件", true, "error");
     if (dirty() && !window.confirm("用上传文件替换尚未发布的草稿？")) return;
     if (file.name !== current.filename && !window.confirm("文件名和原稿不同。确认将内容载入《" + current.title + "》？")) return;
     busy = true;
@@ -157,12 +169,16 @@
     try {
       const text = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer()).replace(/\r\n?/g, "\n");
       if (!/^#\s+\S[^\n]*\n\s*\S/.test(text.trim()) || text.includes("\0"))
-        return notify("文件应包含首行 # 标题和正文，原草稿已保留", true);
+        return notify("文件应包含首行 # 标题和正文，原草稿已保留", true, "error");
       $("content").value = text;
       showPreview(true);
-      notify(dirty() ? "已载入修改稿，请预览后发布" : "内容与原稿相同");
+      notify(
+        dirty() ? "已载入修改稿，请预览后点击「发布更新」" : "上传内容与原稿相同",
+        false,
+        dirty() ? "info" : "warn"
+      );
     } catch (_) {
-      notify("文件读取失败，请使用 UTF-8 编码的 Markdown 文件", true);
+      notify("文件读取失败，请使用 UTF-8 编码的 Markdown 文件", true, "error");
     } finally {
       busy = false;
       refreshControls();
@@ -173,26 +189,36 @@
     if ($("save").disabled || !current || busy) return;
     const content = $("content").value;
     if (new Blob([JSON.stringify({revision:current.revision, content})]).size > 256 * 1024)
-      return notify("提交内容超过 256 KB，草稿已保留", true);
+      return notify("提交内容超过 256 KB，草稿已保留", true, "error");
     if (!preview) showPreview(true);
     if (!window.confirm("确认更新《" + current.title + "》并在原阅读页显示 UPDATED？")) return;
     busy = true;
+    const saveBtn = $("save");
+    const origText = saveBtn.textContent;
+    saveBtn.textContent = "发布中…";
+    saveBtn.setAttribute("aria-busy", "true");
     refreshControls();
     notify("正在构建并校验文章…");
     try {
       const res = await api.updateArticle(current.id, current.revision, content);
       if (!res.ok) {
         if (res.error === "version_conflict") current.revision = null;
-        return notify(res.message || "更新失败，已保留草稿", true);
+        return notify("更新失败，已保留草稿", true, "error", res.message || "后端拒绝了本次更新");
       }
       load(res.data);
       showPreview(true);
-      notify(res.data.changed ? "已发布 · UPDATED " + res.data.updatedDate : "内容没有变化");
+      if (res.data.changed) {
+        notify("已发布更新 · UPDATED " + res.data.updatedDate, false, "success", `《${res.data.title}》已同步更新索引与阅读页。`);
+      } else {
+        notify("内容没有变化", false, "info", "提交内容与线上原稿完全一致。");
+      }
       await onPublished();
     } catch (_) {
-      notify("请核对阅读页的发布结果，当前内容已保留", true);
+      notify("发布状态未确认，当前草稿已保留", true, "error", "请检查网络并刷新阅读页核对结果。");
     } finally {
       busy = false;
+      saveBtn.textContent = origText;
+      saveBtn.removeAttribute("aria-busy");
       refreshControls();
     }
   }
@@ -209,6 +235,9 @@
       $("upload").addEventListener("click", () => $("upload-file").click());
       $("upload-file").addEventListener("change", upload);
       $("reload").addEventListener("click", () => select(current?.id));
+      $("delete")?.addEventListener("click", () => {
+        if (current?.id) window.AdminUI?.openDeleteModal?.(current.id);
+      });
       $("save").addEventListener("click", publish);
       window.addEventListener("beforeunload", event => {
         if (dirty()) { event.preventDefault(); event.returnValue = ""; }
@@ -219,6 +248,11 @@
       catalog = reports;
       connected = remote;
       window.DCSetReportsIndex?.(reports);
+      if (current && !catalog.some(r => r.id === current.id)) {
+        current = null;
+        $("current").hidden = true;
+        $("placeholder").hidden = false;
+      }
       list();
       refreshControls();
       if (!catalog.length) return notify("暂无可编辑的文章");

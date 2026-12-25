@@ -170,6 +170,104 @@
     if (tip) tip.hidden = true;
   }
 
+  /* ------------------------------ 全局反馈（Toast + 横幅 + 校验高亮） ------------------------------ */
+
+  const BANNER_MAP = {
+    article: "adm-article-banner",
+    metrics: "adm-metrics-banner",
+    featured: "adm-featured-banner",
+    push: "adm-push-banner",
+    queue: "adm-queue-banner",
+    feedback: "adm-feedback-banner",
+  };
+
+  const FEEDBACK_ICONS = {
+    success: "✓",
+    warn: "!",
+    error: "✕",
+    info: "i",
+  };
+
+  function toast(type, title, detail, duration) {
+    const stack = $("adm-toast-stack");
+    if (!stack) return;
+    const kind = FEEDBACK_ICONS[type] ? type : "info";
+    const el = document.createElement("div");
+    el.className = `adm-toast adm-toast--${kind}`;
+    el.setAttribute("role", kind === "error" ? "alert" : "status");
+    el.innerHTML = `
+      <span class="adm-toast-icon" aria-hidden="true">${FEEDBACK_ICONS[kind]}</span>
+      <div class="adm-toast-body">
+        <strong class="adm-toast-title">${escapeHtml(title)}</strong>
+        ${detail ? `<span class="adm-toast-detail">${escapeHtml(detail)}</span>` : ""}
+      </div>
+      <button type="button" class="adm-toast-close" aria-label="关闭通知">×</button>
+    `;
+    const remove = () => {
+      if (el.parentNode) el.remove();
+    };
+    el.querySelector(".adm-toast-close")?.addEventListener("click", remove);
+    stack.appendChild(el);
+    while (stack.children.length > 4) {
+      stack.firstElementChild.remove();
+    }
+    const ms = duration ?? (kind === "error" ? 7000 : kind === "warn" ? 5500 : 3800);
+    if (ms > 0) setTimeout(remove, ms);
+  }
+
+  function clearFeedback(scope) {
+    const id = BANNER_MAP[scope];
+    const el = id ? $(id) : null;
+    if (!el) return;
+    el.hidden = true;
+    el.innerHTML = "";
+    el.className = "adm-feedback-banner";
+  }
+
+  function feedback(scope, type, title, detail, options) {
+    const opts = options || {};
+    const kind = FEEDBACK_ICONS[type] ? type : "info";
+    const id = BANNER_MAP[scope];
+    const el = id ? $(id) : null;
+    if (el) {
+      const spaced = scope !== "article" && scope !== "metrics";
+      el.className = `adm-feedback-banner adm-feedback-banner--${kind}${spaced ? " adm-feedback-banner--spaced" : ""}`;
+      el.hidden = false;
+      el.innerHTML = `
+        <span class="adm-banner-icon" aria-hidden="true">${FEEDBACK_ICONS[kind]}</span>
+        <div class="adm-banner-body">
+          <strong>${escapeHtml(title)}</strong>
+          ${detail ? `<span>${escapeHtml(detail)}</span>` : ""}
+        </div>
+        <button type="button" class="adm-banner-close" aria-label="关闭提示">×</button>
+      `;
+      el.querySelector(".adm-banner-close")?.addEventListener("click", () => clearFeedback(scope));
+      if (kind === "error") {
+        // 触发重绘以重放抖动动画
+        void el.offsetWidth;
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+    if (!opts.silentToast) {
+      toast(kind, title, detail);
+    }
+  }
+
+  function markInvalid(el, messageScope, title, detail) {
+    if (el) {
+      el.classList.add("is-invalid");
+      el.focus({ preventScroll: false });
+      const clear = () => el.classList.remove("is-invalid");
+      el.addEventListener("input", clear, { once: true });
+      el.addEventListener("change", clear, { once: true });
+    }
+    feedback(messageScope, "error", title, detail);
+  }
+
+  function clearInvalidIn(root) {
+    (root || document).querySelectorAll(".is-invalid").forEach((el) => el.classList.remove("is-invalid"));
+  }
+
   /* ------------------------------ 视图切换与路由 ------------------------------ */
 
   function switchTab(tabId, updateHash = true) {
@@ -998,7 +1096,10 @@
         </td>
         <td class="num">${viewCell}</td>
         <td class="col-act">
-          <button type="button" class="adm-btn adm-btn--ghost adm-btn--xs" data-row-edit="${escapeHtml(r.id)}">编辑</button>
+          <div class="adm-row-actions">
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--xs" data-row-edit="${escapeHtml(r.id)}">编辑</button>
+            <button type="button" class="adm-btn adm-btn--danger adm-btn--xs" data-row-delete="${escapeHtml(r.id)}" ${state.connected ? "" : 'title="连接管理后台后可删除"'}>删除</button>
+          </div>
         </td>
       </tr>`;
       })
@@ -1006,6 +1107,9 @@
 
     tbody.querySelectorAll("[data-row-edit]").forEach((btn) => {
       btn.addEventListener("click", () => jumpToArticleEditor(btn.dataset.rowEdit));
+    });
+    tbody.querySelectorAll("[data-row-delete]").forEach((btn) => {
+      btn.addEventListener("click", () => openDeleteModal(btn.dataset.rowDelete));
     });
   }
 
@@ -1161,36 +1265,60 @@
   }
 
   function validateMetrics(payload) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.date)) return "date 必须为 YYYY-MM-DD";
-    if (payload.items.length !== 4) return "items 必须恰好 4 项";
-    for (const [idx, item] of payload.items.entries()) {
-      for (const field of ["value", "label", "sub", "reportMatch", "motif"]) {
-        if (!item[field]) return `BOX ${idx + 1} 缺少 ${field}`;
-      }
-      if (!MOTIFS.includes(item.motif)) return `BOX ${idx + 1} 的 motif 非法`;
-      if (!matchReport(item.reportMatch)) return `BOX ${idx + 1} 的 reportMatch 未命中任何报告`;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.date)) {
+      return { msg: "统计日期必须为 YYYY-MM-DD 格式", el: $("adm-metrics-date") };
     }
-    return "";
+    if (payload.items.length !== 4) {
+      return { msg: "必须恰好包含 4 张关键数字卡片", el: null };
+    }
+    const editors = document.querySelectorAll(".adm-metric-editor");
+    for (const [idx, item] of payload.items.entries()) {
+      const card = editors[idx];
+      for (const field of ["value", "label", "sub", "reportMatch", "motif"]) {
+        if (!item[field]) {
+          return {
+            msg: `BOX ${idx + 1} 缺少必填字段「${field}」`,
+            el: card ? card.querySelector(`[data-field="${field}"]`) : null,
+          };
+        }
+      }
+      if (!MOTIFS.includes(item.motif)) {
+        return { msg: `BOX ${idx + 1} 的几何图形 motif 非法`, el: card?.querySelector('[data-field="motif"]') };
+      }
+      if (!matchReport(item.reportMatch)) {
+        return {
+          msg: `BOX ${idx + 1} 的 reportMatch「${item.reportMatch}」未命中任何报告`,
+          el: card?.querySelector('[data-field="reportMatch"]'),
+        };
+      }
+    }
+    return null;
   }
 
   async function saveMetrics() {
+    clearInvalidIn($("adm-metrics"));
     const payload = metricsPayloadFromForm();
-    const error = validateMetrics(payload);
-    if (error) {
-      setStatus("adm-metrics-status", error, true);
+    const err = validateMetrics(payload);
+    if (err) {
+      setStatus("adm-metrics-status", err.msg, true);
+      markInvalid(err.el, "metrics", "首页关键数字校验未通过", err.msg);
       return;
     }
     const res = await window.AdminAPI.saveDailyMetrics(payload);
     if (!res.ok) {
       setStatus("adm-metrics-status", res.message || "保存失败", true);
+      feedback("metrics", "error", "首页关键数字保存失败", res.message || "后端拒绝了本次更新，请检查字段后重试。");
       return;
     }
     state.metrics = payload;
     renderDepthPanel(mergedReports());
-    setStatus(
-      "adm-metrics-status",
-      `${res.mode === "remote" ? "已发布到站点" : res.message} · ${nowClock()}`
-    );
+    if (res.mode === "remote") {
+      setStatus("adm-metrics-status", `已发布到站点 · ${nowClock()}`);
+      feedback("metrics", "success", "首页四个关键数字已发布生效", `统计日期 ${payload.date}，已同步写入 JSON 与离线镜像。`);
+    } else {
+      setStatus("adm-metrics-status", `${res.message} · ${nowClock()}`);
+      feedback("metrics", "warn", "已保存到本地草稿（未发布到线上）", "当前未连接后台令牌，点击右上角「连接后台」后再次保存即可生效。");
+    }
   }
 
   async function resetMetrics() {
@@ -1202,8 +1330,10 @@
       renderMetricsEditors(res.data);
       renderDepthPanel(mergedReports());
       setStatus("adm-metrics-status", `已重新载入 · ${nowClock()}`);
+      feedback("metrics", "info", "已重新载入最新关键数字", `来源：${res.mode === "remote" ? "服务端文件" : res.message || "本地文件"}`);
     } else {
       setStatus("adm-metrics-status", res.message || "载入失败，已保留表单", true);
+      feedback("metrics", "error", "重新载入失败", res.message || "已保留你当前表单中的修改内容。");
     }
   }
 
@@ -1310,8 +1440,8 @@
           <textarea class="adm-input adm-textarea" rows="3" data-field="quote">${escapeHtml(item.quote)}</textarea>
         </div>
         <div class="adm-field adm-field--mb0">
-          <label class="adm-label">缺口与研判 (gap)</label>
-          <textarea class="adm-input adm-textarea" rows="2" data-field="gap">${escapeHtml(item.gap)}</textarea>
+          <label class="adm-label">缺口与研判 (gap) <span class="adm-optional-tag">选填</span></label>
+          <textarea class="adm-input adm-textarea" rows="2" data-field="gap" placeholder="选填：可留空，或补充客观未公开项与工程边界">${escapeHtml(item.gap || "")}</textarea>
         </div>
       </div>`;
       })
@@ -1371,32 +1501,75 @@
   }
 
   async function pushFeatured() {
+    clearInvalidIn($("adm-featured"));
     if (!state.featured.length) {
+      const msg = "至少从左侧报告库勾选 1 条报告后再推送。";
       setStatus("adm-featured-status", "至少选择 1 条", true);
+      feedback("featured", "error", "无法推送重点深析", msg);
       return;
     }
     if (state.featured.length > 4) {
+      const msg = "重点深析最多允许 4 条，请先移除多余条目。";
       setStatus("adm-featured-status", "重点深析最多 4 条", true);
+      feedback("featured", "error", "超出数量上限", msg);
       return;
     }
-    const missing = state.featured.filter((item) => !matchReport(item.match));
-    if (missing.length) {
-      setStatus("adm-featured-status", `match 未命中：${missing.map((i) => i.match).join("、")}`, true);
-      return;
+    const cards = document.querySelectorAll(".adm-featured-item");
+    const requiredLabels = {
+      brand: "展示标题 (brand)",
+      tab: "分类标签 (tab)",
+      match: "匹配键 (match)",
+      meta: "元信息 (meta)",
+      quote: "核心引文 (quote)",
+    };
+    for (const [idx, item] of state.featured.entries()) {
+      const card = cards[idx];
+      for (const [field, label] of Object.entries(requiredLabels)) {
+        if (!String(item[field] || "").trim()) {
+          const msg = `第 ${idx + 1} 条缺少必填项「${label}」`;
+          setStatus("adm-featured-status", msg, true);
+          markInvalid(card?.querySelector(`[data-field="${field}"]`), "featured", "重点深析校验未通过", msg);
+          return;
+        }
+      }
+      if (!matchReport(item.match)) {
+        const msg = `第 ${idx + 1} 条的 match「${item.match}」未命中任何已发布报告`;
+        setStatus("adm-featured-status", msg, true);
+        markInvalid(card?.querySelector('[data-field="match"]'), "featured", "匹配键未命中", msg);
+        return;
+      }
     }
     const mode = $("adm-featured-mode").value;
     const items = state.featured.map((item, idx) =>
-      Object.assign({}, item, { num: String(idx + 1).padStart(2, "0") })
+      Object.assign({}, item, {
+        num: String(idx + 1).padStart(2, "0"),
+        gap: String(item.gap || "").trim(),
+      })
     );
-    const res = await window.AdminAPI.pushFeatured(items, mode);
+    const btn = $("adm-featured-push");
+    const origText = btn ? btn.textContent : "";
+    if (btn) {
+      btn.textContent = "推送中…";
+      btn.setAttribute("aria-busy", "true");
+    }
+    const res = await window.AdminAPI.pushFeatured(items, mode).finally(() => {
+      if (btn) {
+        btn.textContent = origText;
+        btn.removeAttribute("aria-busy");
+      }
+    });
     if (!res.ok) {
       setStatus("adm-featured-status", res.message || "推送失败", true);
+      feedback("featured", "error", "重点深析推送失败", res.message || "后端拒绝了本次推送，请检查表单或令牌。");
       return;
     }
-    setStatus(
-      "adm-featured-status",
-      `${res.mode === "remote" ? "已推送" : res.message} · ${nowClock()}`
-    );
+    if (res.mode === "remote") {
+      setStatus("adm-featured-status", `已推送 · ${nowClock()}`);
+      feedback("featured", "success", `重点深析已推送（${items.length} 条）`, `模式：${mode === "replace" ? "整批替换" : "追加更新"}，首页轮播已同步刷新。`);
+    } else {
+      setStatus("adm-featured-status", `${res.message} · ${nowClock()}`);
+      feedback("featured", "warn", "已保存到本地草稿（未发布到线上）", "当前未连接后台令牌，连接后台后点击推送才会更新首页。");
+    }
     await loadFeatured();
   }
 
@@ -1404,6 +1577,7 @@
 
   async function submitPush(event) {
     event.preventDefault();
+    clearInvalidIn($("adm-push-form"));
     const report = {
       title: ($("adm-push-title").value || "").trim(),
       date: ($("adm-push-date").value || "").trim(),
@@ -1414,30 +1588,49 @@
       content: $("adm-push-content").value,
     };
 
-    if (!report.title) return setStatus("adm-push-status", "文章标题不能为空", true);
+    if (!report.title) {
+      setStatus("adm-push-status", "文章标题不能为空", true);
+      return markInvalid($("adm-push-title"), "push", "请填写文章标题", "标题为必填项。");
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(report.date)) {
-      return setStatus("adm-push-status", "日期必须为 YYYY-MM-DD", true);
+      setStatus("adm-push-status", "日期必须为 YYYY-MM-DD", true);
+      return markInvalid($("adm-push-date"), "push", "发布日期格式不正确", "请使用 YYYY-MM-DD 格式。");
     }
-    if (!TRACKS.includes(report.track)) return setStatus("adm-push-status", "赛道参数非法", true);
+    if (!TRACKS.includes(report.track)) {
+      setStatus("adm-push-status", "赛道参数非法", true);
+      return markInvalid($("adm-push-track"), "push", "所属赛道无效", "请从下拉列表中选择合法赛道。");
+    }
     if (!report.filename || !report.filename.endsWith(".md") || report.filename.includes("..")) {
-      return setStatus("adm-push-status", "文件名需以 .md 结尾且不含路径穿越", true);
+      setStatus("adm-push-status", "文件名格式非法", true);
+      return markInvalid($("adm-push-filename"), "push", "Markdown 文件名不正确", "文件名需以 .md 结尾且不含 .. 路径穿越符。");
     }
-    if (!report.content.trim()) return setStatus("adm-push-status", "正文不能为空", true);
+    if (!report.content.trim()) {
+      setStatus("adm-push-status", "正文不能为空", true);
+      return markInvalid($("adm-push-content"), "push", "请填写 Markdown 正文", "正文内容不能为空。");
+    }
 
-    $("adm-push-submit").disabled = true;
+    const btn = $("adm-push-submit");
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "发布中…";
+    btn.setAttribute("aria-busy", "true");
     const res = await window.AdminAPI.publishReport(report).finally(() => {
-      $("adm-push-submit").disabled = false;
+      btn.disabled = false;
+      btn.textContent = origText;
+      btn.removeAttribute("aria-busy");
     });
     if (!res.ok) {
       setStatus("adm-push-status", res.message || "推送失败", true);
+      feedback("push", "error", "文章发布失败", res.message || "请检查文件名是否重复或正文格式是否正确。");
       return;
     }
-    setStatus(
-      "adm-push-status",
-      `${res.mode === "remote" ? "已落盘并通过构建校验" : res.message} · ${nowClock()}`
-    );
     if (res.mode === "remote") {
+      setStatus("adm-push-status", `已落盘并通过构建校验 · ${nowClock()}`);
+      feedback("push", "success", `《${report.title}》已发布上线`, `文件 ${report.filename} 已落盘并通过索引构建校验。`);
       await Promise.all([loadOverview(), loadPickerSource()]);
+    } else {
+      setStatus("adm-push-status", `${res.message} · ${nowClock()}`);
+      feedback("push", "warn", "已保存到本地草稿（未发布到线上）", res.message || "连接后台后提交才会真正落盘发布。");
     }
   }
 
@@ -1501,14 +1694,17 @@
   async function clearQueue() {
     if (!state.queue.items?.length) return;
     if (!window.confirm(`确认清除当前列表中的 ${state.queue.items.length} 条订阅？`)) return;
+    const count = state.queue.items.length;
     const res = await window.AdminAPI.clearSubscriptionQueue(state.queue);
     if (!res.ok) {
       await loadQueue();
       setStatus("adm-queue-status", res.message, true);
+      feedback("queue", "error", "清空订阅队列失败", res.message || "请刷新列表后核对。");
       return;
     }
     state.queue = { exportedAt: new Date().toISOString(), type: "subscription_queue", items: [] };
     renderQueue();
+    feedback("queue", res.mode === "remote" ? "success" : "warn", `已清除 ${count} 条订阅记录`, res.mode === "remote" ? "服务端队列已清空。" : "仅清空本地浏览器缓存。");
     await Promise.all([loadQueue(), loadOverview()]);
   }
 
@@ -1564,8 +1760,10 @@
         if (!res.ok) {
           btn.disabled = false;
           setStatus("adm-feedback-status", res.message || "删除失败", true);
+          feedback("feedback", "error", "删除反馈失败", res.message || "请检查后端连接后重试。");
           return;
         }
+        feedback("feedback", res.mode === "remote" ? "success" : "warn", "已删除 1 条系统反馈");
         await Promise.all([loadSystemFeedback(), loadOverview()]);
       });
     });
@@ -1591,16 +1789,227 @@
   async function clearSystemFeedback() {
     if (!state.feedback.items?.length) return;
     if (!window.confirm(`确认清除当前列表中的 ${state.feedback.items.length} 条系统反馈？`)) return;
+    const count = state.feedback.items.length;
     const res = await window.AdminAPI.clearSystemFeedback(state.feedback);
     if (!res.ok) {
       await loadSystemFeedback();
       setStatus("adm-feedback-status", res.message, true);
+      feedback("feedback", "error", "清空系统反馈失败", res.message || "请刷新列表后核对。");
       return;
     }
     state.feedback = { exportedAt: new Date().toISOString(), type: "system_feedback", items: [] };
     renderSystemFeedback();
+    feedback("feedback", res.mode === "remote" ? "success" : "warn", `已清除 ${count} 条系统反馈`, res.mode === "remote" ? "服务端反馈列表已清空。" : "仅清空本地浏览器缓存。");
     await Promise.all([loadSystemFeedback(), loadOverview()]);
   }
+
+  /* ------------------------------ 7. 索引安全文章删除弹窗 ------------------------------ */
+
+  const deleteModalState = {
+    reportId: null,
+    impact: null,
+    busy: false,
+  };
+
+  function closeDeleteModal() {
+    if (deleteModalState.busy) return;
+    const modal = $("adm-delete-modal");
+    if (modal) modal.hidden = true;
+    deleteModalState.reportId = null;
+    deleteModalState.impact = null;
+  }
+
+  function updateDeleteConfirmState() {
+    const confirmBtn = $("adm-del-confirm");
+    const impact = deleteModalState.impact;
+    if (!confirmBtn) return;
+    if (!impact || !impact.canDelete || deleteModalState.busy) {
+      confirmBtn.disabled = true;
+      return;
+    }
+    if (impact.featuredRefs && impact.featuredRefs.length > 0) {
+      const check = $("adm-del-cleanup-featured");
+      confirmBtn.disabled = !(check && check.checked);
+      return;
+    }
+    confirmBtn.disabled = false;
+  }
+
+  function renderDeleteImpactModal(impact) {
+    const body = $("adm-del-body");
+    if (!body) return;
+    const blocks = [];
+
+    blocks.push(`
+      <div class="adm-del-target">
+        <strong>${escapeHtml(impact.title)}</strong>
+        <small>${escapeHtml(impact.filename)} · ${escapeHtml(impact.date)}${impact.priority ? " · " + escapeHtml(impact.priority) : ""}</small>
+      </div>
+    `);
+
+    if (impact.blockers && impact.blockers.length > 0) {
+      const hasMetrics = impact.blockers.some((b) => b.code === "referenced_by_daily_metrics");
+      const hasFeaturedLast = impact.blockers.some((b) => b.code === "referenced_by_featured_last");
+      blocks.push(`
+        <div class="adm-impact-box adm-impact-blocker">
+          <strong>无法直接删除（存在必须先解除的索引引用）</strong>
+          <ul>
+            ${impact.blockers.map((b) => `<li>${escapeHtml(b.message)}</li>`).join("")}
+          </ul>
+          <div class="adm-impact-jump">
+            ${hasMetrics ? '<button type="button" class="adm-btn adm-btn--ghost adm-btn--xs" data-del-jump="adm-metrics">前往首页关键数字 →</button>' : ""}
+            ${hasFeaturedLast ? '<button type="button" class="adm-btn adm-btn--ghost adm-btn--xs" data-del-jump="adm-featured">前往重点深析推送 →</button>' : ""}
+          </div>
+        </div>
+      `);
+    }
+
+    if (impact.canCleanupFeatured && impact.featuredRefs?.length) {
+      blocks.push(`
+        <div class="adm-impact-box adm-impact-warn">
+          <strong>首页「重点深析」正在引用此文章（${impact.featuredRefs.length} 条）</strong>
+          <ul>
+            ${impact.featuredRefs.map((f) => `<li>#${escapeHtml(f.num)} ${escapeHtml(f.brand)}（match: ${escapeHtml(f.match)}）</li>`).join("")}
+          </ul>
+          <label class="adm-impact-check">
+            <input type="checkbox" id="adm-del-cleanup-featured" />
+            <span>我确认同步从「重点深析」移除上述条目，并自动将剩余 ${impact.featuredRemainingCount} 条重新编号。</span>
+          </label>
+        </div>
+      `);
+    }
+
+    if (impact.bulletinEventRefs?.length) {
+      blocks.push(`
+        <div class="adm-impact-box adm-impact-info">
+          <strong>周期日报/周报事件联动（${impact.bulletinEventRefs.length} 篇）</strong>
+          <span>删除后，对应简报中的「阅读全文」按钮会自动隐藏，不会出现死链：</span>
+          <ul>
+            ${impact.bulletinEventRefs.map((r) => `<li>${escapeHtml(r.title)}（${escapeHtml(r.date)}）</li>`).join("")}
+          </ul>
+        </div>
+      `);
+    }
+
+    if (impact.markdownLinkRefs?.length) {
+      blocks.push(`
+        <div class="adm-impact-box adm-impact-warn">
+          <strong>其他文章正文可能直接引用了该文件名或链接（${impact.markdownLinkRefs.length} 篇）</strong>
+          <ul>
+            ${impact.markdownLinkRefs.slice(0, 6).map((r) => `<li>${escapeHtml(r.title)}（${escapeHtml(r.date)}）</li>`).join("")}
+          </ul>
+        </div>
+      `);
+    }
+
+    const db = impact.dbStats || { views: 0, up: 0, down: 0 };
+    const figNote = impact.orphanFigures?.length ? `，以及 ${impact.orphanFigures.length} 个仅本文使用的 SVG 图表` : "";
+    blocks.push(`
+      <div class="adm-impact-box ${impact.canDelete ? "adm-impact-ok" : "adm-impact-info"}">
+        <strong>将同步清理的索引与数据</strong>
+        <ul>
+          <li>移除 Markdown 原稿与对应的 <code>.meta.json</code>${escapeHtml(figNote)}（保留同目录其他文件）。</li>
+          <li>同步更新 <code>reports.json</code>、<code>reports.js</code>、<code>reports_index.json</code>、删除分片正文 JSON。</li>
+          <li>清理 <code>reports_manifest.json</code> 中的 <code>publishedDates</code> 与 <code>overrides</code> 登记。</li>
+          <li>清除统计数据库记录：访问量 <strong>${fmtInt(db.views)}</strong> 条、赞 <strong>${fmtInt(db.up)}</strong> 条、踩 <strong>${fmtInt(db.down)}</strong> 条。</li>
+        </ul>
+      </div>
+    `);
+
+    body.innerHTML = blocks.join("");
+
+    body.querySelectorAll("[data-del-jump]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const targetTab = btn.dataset.delJump;
+        closeDeleteModal();
+        switchTab(targetTab);
+      });
+    });
+
+    const check = $("adm-del-cleanup-featured");
+    if (check) {
+      check.addEventListener("change", updateDeleteConfirmState);
+    }
+    updateDeleteConfirmState();
+  }
+
+  async function openDeleteModal(reportId) {
+    if (!reportId) return;
+    if (!state.connected) {
+      toast("warn", "请先连接管理后台", "在右上角输入管理员令牌并点击「连接后台」后才能删除文章。");
+      return;
+    }
+    const modal = $("adm-delete-modal");
+    const body = $("adm-del-body");
+    const confirmBtn = $("adm-del-confirm");
+    if (!modal || !body || !confirmBtn) return;
+
+    deleteModalState.reportId = reportId;
+    deleteModalState.impact = null;
+    deleteModalState.busy = false;
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = "确认永久删除";
+    body.innerHTML = '<p class="adm-empty">正在扫描索引、首页配置与跨文章引用关系…</p>';
+    modal.hidden = false;
+
+    const res = await window.AdminAPI.getDeleteImpact(reportId);
+    if (!res.ok || !res.data) {
+      body.innerHTML = `<div class="adm-impact-box adm-impact-blocker"><strong>影响评估失败</strong><span>${escapeHtml(res.message || "无法获取文章依赖关系，已禁止删除。")}</span></div>`;
+      toast("error", "无法评估删除影响", res.message || "请检查后端服务状态。");
+      return;
+    }
+    deleteModalState.impact = res.data;
+    renderDeleteImpactModal(res.data);
+  }
+
+  async function confirmDeleteArticle() {
+    const impact = deleteModalState.impact;
+    if (!impact || !impact.canDelete || deleteModalState.busy) return;
+    const cleanupChecked = Boolean($("adm-del-cleanup-featured")?.checked);
+    if (impact.featuredRefs?.length && !cleanupChecked) {
+      toast("warn", "请先勾选同步移除重点深析", "勾选确认框后即可继续删除。");
+      return;
+    }
+
+    const confirmBtn = $("adm-del-confirm");
+    deleteModalState.busy = true;
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = "删除中…";
+    confirmBtn.setAttribute("aria-busy", "true");
+
+    try {
+      const res = await window.AdminAPI.deleteArticle(impact.id, impact.revision, cleanupChecked);
+      if (!res.ok) {
+        toast("error", "删除文章失败", res.message || "已保留原稿与所有索引。");
+        if (res.data && res.data.blockers) {
+          deleteModalState.impact = res.data;
+          renderDeleteImpactModal(res.data);
+        }
+        return;
+      }
+      const d = res.data || {};
+      deleteModalState.busy = false;
+      closeDeleteModal();
+      const extra = d.cleanedFeatured ? `，并同步移除 ${d.cleanedFeatured} 条重点深析` : "";
+      toast("success", `已永久删除《${d.title || impact.title}》`, `剩余 ${d.totalReports} 篇报告${extra}，全部索引已同步。`);
+      if (state.activeTab === "adm-articles") {
+        feedback("article", "success", `已删除《${d.title || impact.title}》`, `全部索引已更新（剩余 ${d.totalReports} 篇）。`, { silentToast: true });
+      }
+      await Promise.all([loadPickerSource(), loadOverview(), loadFeatured(), loadMetrics()]);
+    } finally {
+      deleteModalState.busy = false;
+      confirmBtn.textContent = "确认永久删除";
+      confirmBtn.removeAttribute("aria-busy");
+      updateDeleteConfirmState();
+    }
+  }
+
+  window.AdminUI = {
+    toast,
+    feedback,
+    clearFeedback,
+    openDeleteModal,
+  };
 
   /* ------------------------------ 初始化与事件绑定 ------------------------------ */
 
@@ -1609,17 +2018,20 @@
     await Promise.all([loadOverview(), loadMetrics(), loadFeatured(), loadQueue(), loadSystemFeedback()]);
   }
 
-  function bindAction(button, action) {
+  function bindAction(button, action, busyText) {
     if (!button) return;
     button.addEventListener("click", async () => {
       if (button.disabled) return;
+      const origText = button.textContent;
       button.disabled = true;
       button.setAttribute("aria-busy", "true");
+      if (busyText) button.textContent = busyText;
       try {
         await action();
       } finally {
         button.disabled = false;
         button.removeAttribute("aria-busy");
+        if (busyText) button.textContent = origText;
       }
     });
   }
@@ -1700,55 +2112,77 @@
       const res = await window.AdminAPI.getStats();
       if (res.ok && res.mode === "remote") {
         setStatus("adm-token-status", `已连接 · ${nowClock()}`);
+        toast("success", "已连接管理后台", "现在可实时查看浏览数据、发布修改或安全删除文章。");
       } else if (!res.ok && res.error) {
         setStatus("adm-token-status", res.message || "连接失败", true);
+        toast("error", "管理员令牌验证失败", res.message || "请检查令牌是否正确。");
       } else if (window.AdminAPI.config.token) {
         setStatus("adm-token-status", "后端未启动或不可达", true);
+        toast("error", "连接后端失败", "后端服务未启动或网络不可达。");
       } else {
         setStatus("adm-token-status", "未配置令牌，本地预览");
+        toast("info", "已切换为本地预览模式", "未填写管理员令牌。");
       }
       await refreshAll();
-    });
+    }, "连接中…");
   }
 
   function init() {
     initNavigation();
     initDashboardControls();
     initToken();
-    bindAction($("adm-refresh-all"), refreshAll);
+    $("adm-del-close")?.addEventListener("click", closeDeleteModal);
+    $("adm-del-cancel")?.addEventListener("click", closeDeleteModal);
+    $("adm-del-confirm")?.addEventListener("click", confirmDeleteArticle);
+    $("adm-delete-modal")?.addEventListener("click", (e) => {
+      if (e.target === $("adm-delete-modal")) closeDeleteModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && $("adm-delete-modal") && !$("adm-delete-modal").hidden) {
+        closeDeleteModal();
+      }
+    });
+    bindAction($("adm-refresh-all"), async () => {
+      await refreshAll();
+      toast("info", "数据已刷新", nowClock());
+    }, "刷新中…");
     window.ArticleEditor.init(async () => {
       await Promise.all([loadPickerSource(), loadOverview()]);
     });
-    bindAction($("adm-metrics-save"), saveMetrics);
-    bindAction($("adm-metrics-reset"), resetMetrics);
-    $("adm-metrics-export")?.addEventListener("click", () =>
-      window.AdminAPI.exportJSON("daily_metrics.json", metricsPayloadFromForm())
-    );
-    bindAction($("adm-featured-push"), pushFeatured);
-    $("adm-featured-export")?.addEventListener("click", () =>
+    bindAction($("adm-metrics-save"), saveMetrics, "保存中…");
+    bindAction($("adm-metrics-reset"), resetMetrics, "载入中…");
+    $("adm-metrics-export")?.addEventListener("click", () => {
+      window.AdminAPI.exportJSON("daily_metrics.json", metricsPayloadFromForm());
+      toast("info", "已导出 daily_metrics.json");
+    });
+    $("adm-featured-push")?.addEventListener("click", pushFeatured);
+    $("adm-featured-export")?.addEventListener("click", () => {
       window.AdminAPI.exportJSON("featured_deep_dives.json", {
         updatedAt: new Date().toISOString().slice(0, 10),
         items: state.featured,
-      })
-    );
+      });
+      toast("info", "已导出 featured_deep_dives.json");
+    });
     $("adm-picker-search")?.addEventListener("input", renderPicker);
     $("adm-push-form")?.addEventListener("submit", submitPush);
-    $("adm-queue-export")?.addEventListener("click", () =>
+    $("adm-queue-export")?.addEventListener("click", () => {
       window.AdminAPI.exportJSON("subscription_queue.json", {
         exportedAt: state.queue.exportedAt || new Date().toISOString(),
         type: "subscription_queue",
         items: state.queue.items || [],
-      })
-    );
-    bindAction($("adm-queue-clear"), clearQueue);
-    $("adm-feedback-export")?.addEventListener("click", () =>
+      });
+      toast("info", "已导出 subscription_queue.json");
+    });
+    bindAction($("adm-queue-clear"), clearQueue, "清空中…");
+    $("adm-feedback-export")?.addEventListener("click", () => {
       window.AdminAPI.exportJSON("system_feedback.json", {
         exportedAt: state.feedback.exportedAt || new Date().toISOString(),
         type: "system_feedback",
         items: state.feedback.items || [],
-      })
-    );
-    bindAction($("adm-feedback-clear"), clearSystemFeedback);
+      });
+      toast("info", "已导出 system_feedback.json");
+    });
+    bindAction($("adm-feedback-clear"), clearSystemFeedback, "清空中…");
     refreshAll();
   }
 

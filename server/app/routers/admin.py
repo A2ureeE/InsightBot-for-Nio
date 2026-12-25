@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, Query
 
@@ -71,6 +71,25 @@ def get_article(report_id: str) -> Dict[str, Any]:
 def put_article(report_id: str, body: ArticleUpdate) -> Dict[str, Any]:
     result = article_edits.update_article(report_id, body.revision, body.content)
     return envelope(data=result, message="已更新并重新渲染" if result["changed"] else "正文无变化")
+
+
+@router.get("/reports/{report_id}/delete-impact")
+def get_article_delete_impact(report_id: str) -> Dict[str, Any]:
+    return envelope(data=article_edits.get_delete_impact(report_id))
+
+
+@router.delete("/reports/{report_id}")
+def delete_article(
+    report_id: str,
+    revision: Optional[str] = Query(None),
+    cleanup_featured: bool = Query(False),
+) -> Dict[str, Any]:
+    result = article_edits.delete_article(
+        report_id,
+        revision=revision,
+        cleanup_featured=cleanup_featured,
+    )
+    return envelope(data=result, message="文章已删除并同步更新全部索引")
 
 
 @router.post("/reports")

@@ -62,6 +62,12 @@ def publish_module() -> Any:
         return _publish_module
 
 
+def invalidate_cache() -> None:
+    with _cache_lock:
+        _cache["mtime"] = None
+        _cache["data"] = None
+
+
 def load_reports_data() -> Dict[str, Any]:
     path = config.DATA_DIR / "reports.json"
     mtime = path.stat().st_mtime

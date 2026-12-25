@@ -272,6 +272,26 @@
     })) || fail("remote", "offline", "未能确认保存结果，草稿已保留。请检查网络并核对原文");
   }
 
+  async function getDeleteImpact(id) {
+    if (isFileProtocol || !config.token) {
+      return fail("local", "offline", "请先连接管理后台后再删除文章");
+    }
+    return (await remote("/api/admin/reports/" + encodeURIComponent(id) + "/delete-impact")) ||
+      fail("remote", "offline", "无法获取删除影响评估，请检查后端连接");
+  }
+
+  async function deleteArticle(id, revision, cleanupFeatured) {
+    if (isFileProtocol || !config.token) {
+      return fail("local", "offline", "请先连接管理后台后再删除文章");
+    }
+    const qs = new URLSearchParams();
+    if (revision) qs.set("revision", revision);
+    if (cleanupFeatured) qs.set("cleanup_featured", "true");
+    const url = "/api/admin/reports/" + encodeURIComponent(id) + (qs.toString() ? `?${qs.toString()}` : "");
+    return (await remote(url, { method: "DELETE" })) ||
+      fail("remote", "offline", "未能确认删除结果，请刷新列表核对");
+  }
+
   async function getDailyMetrics() {
     const res = await remote("/api/admin/daily-metrics");
     if (res) return res;
@@ -465,6 +485,8 @@
     getReports,
     getArticle,
     updateArticle,
+    getDeleteImpact,
+    deleteArticle,
     getDailyMetrics,
     saveDailyMetrics,
     resetDailyMetrics,

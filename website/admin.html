@@ -17,7 +17,7 @@
       rel="stylesheet" />
   </noscript>
   <link rel="stylesheet" href="styles.css?v=20261224a" />
-  <link rel="stylesheet" href="admin.css?v=20261225a" />
+  <link rel="stylesheet" href="admin.css?v=20261225b" />
 </head>
 
 <body class="adm-body">
@@ -372,6 +372,7 @@
                   <input type="file" id="edit-upload-file" accept=".md,.markdown,text/markdown" hidden />
                   <button type="button" id="edit-export" class="adm-btn adm-btn--ghost adm-btn--sm">导出草稿</button>
                   <button type="button" id="edit-reload" class="adm-btn adm-btn--ghost adm-btn--sm">重新载入原稿</button>
+                  <button type="button" id="edit-delete" class="adm-btn adm-btn--danger adm-btn--sm edit-delete-btn" disabled>删除文章</button>
                 </div>
                 <div class="edit-mode">
                   <button type="button" id="edit-write" aria-pressed="true">编辑 Markdown</button>
@@ -380,6 +381,7 @@
                 </div>
                 <textarea id="edit-content" aria-label="文章 Markdown 正文" spellcheck="false"></textarea>
                 <article id="edit-rendered" class="reader-prose" hidden></article>
+                <div id="adm-article-banner" class="adm-feedback-banner" hidden role="status" aria-live="polite"></div>
                 <div class="edit-bottom">
                   <span id="edit-hint">上传只会载入草稿。确认发布后，原链接会显示 UPDATED。</span>
                   <button type="button" id="edit-save" class="adm-btn adm-btn--primary" disabled>发布更新</button>
@@ -424,6 +426,7 @@
 
           <div id="adm-metrics-editors" class="adm-metrics-editors"></div>
 
+          <div id="adm-metrics-banner" class="adm-feedback-banner" hidden role="status" aria-live="polite"></div>
           <div class="adm-card adm-action-bar">
             <span class="adm-action-hint">保存前会自动校验 4 项字段完整且 `reportMatch` 命中报告库。</span>
             <div class="adm-actions">
@@ -467,6 +470,7 @@
                 </div>
               </div>
               <div id="adm-featured-list" class="adm-featured-list"></div>
+              <div id="adm-featured-banner" class="adm-feedback-banner adm-feedback-banner--spaced" hidden role="status" aria-live="polite"></div>
               <div class="adm-featured-footer">
                 <div class="adm-featured-mode-wrap">
                   <label class="adm-label" for="adm-featured-mode">推送方式</label>
@@ -532,6 +536,7 @@
               <label class="adm-label" for="adm-push-content">正文内容（Markdown）</label>
               <textarea id="adm-push-content" class="adm-input adm-textarea adm-textarea--tall" rows="16" placeholder="# 文章标题&#10;&#10;> **导读**：在此输入核心结论…"></textarea>
             </div>
+            <div id="adm-push-banner" class="adm-feedback-banner adm-feedback-banner--spaced" hidden role="status" aria-live="polite"></div>
             <div class="adm-action-bar adm-action-bar--inline">
               <span class="adm-action-hint">文件名需以 `.md` 结尾且不含路径穿越符。</span>
               <div class="adm-actions">
@@ -555,6 +560,7 @@
 
           <div class="adm-card">
             <ul id="adm-queue-list" class="adm-queue-list"></ul>
+            <div id="adm-queue-banner" class="adm-feedback-banner adm-feedback-banner--spaced" hidden role="status" aria-live="polite"></div>
             <div class="adm-action-bar adm-action-bar--inline">
               <span class="adm-action-hint">导出文件格式兼容洞察机器人选题队列。</span>
               <div class="adm-actions">
@@ -579,6 +585,7 @@
 
           <div class="adm-card">
             <ul id="adm-feedback-list" class="adm-queue-list"></ul>
+            <div id="adm-feedback-banner" class="adm-feedback-banner adm-feedback-banner--spaced" hidden role="status" aria-live="polite"></div>
             <div class="adm-action-bar adm-action-bar--inline">
               <span class="adm-action-hint">可单条删除已处理条目，或导出全部记录存档。</span>
               <div class="adm-actions">
@@ -595,10 +602,31 @@
   <!-- 全局图表悬浮提示框 -->
   <div id="adm-chart-tooltip" class="adm-tooltip" role="tooltip" hidden></div>
 
-  <script src="admin-api.js?v=20261225a"></script>
-  <script src="app.js?v=20261224b"></script>
-  <script src="article-editor.js?v=20261225a"></script>
-  <script src="admin.js?v=20261225a"></script>
+  <!-- 全局 Toast 通知栈 -->
+  <div id="adm-toast-stack" class="adm-toast-stack" aria-live="polite" aria-relevant="additions"></div>
+
+  <!-- 索引安全删除确认弹窗 -->
+  <div id="adm-delete-modal" class="adm-modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="adm-del-title">
+    <div class="adm-modal">
+      <div class="adm-modal-head">
+        <div>
+          <h3 id="adm-del-title" class="adm-modal-title">确认删除文章</h3>
+          <p class="adm-modal-sub">系统将先检查所有索引、首页配置与跨文章引用关系。</p>
+        </div>
+        <button type="button" id="adm-del-close" class="adm-icon-btn" aria-label="关闭弹窗">×</button>
+      </div>
+      <div id="adm-del-body" class="adm-modal-body"></div>
+      <div class="adm-modal-foot">
+        <button type="button" id="adm-del-cancel" class="adm-btn adm-btn--ghost">取消</button>
+        <button type="button" id="adm-del-confirm" class="adm-btn adm-btn--danger-solid" disabled>确认永久删除</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="admin-api.js?v=20261225b"></script>
+  <script src="app.js?v=20261225b"></script>
+  <script src="article-editor.js?v=20261225b"></script>
+  <script src="admin.js?v=20261225b"></script>
 </body>
 
 </html>

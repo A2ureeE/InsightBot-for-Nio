@@ -1119,7 +1119,9 @@
       metaEl.textContent = slide.meta;
       quoteEl.textContent = slide.quote;
       rebuildScrollRevealGroup(quoteEl);
-      gapEl.textContent = slide.gap;
+      const gapText = String(slide.gap || "").trim();
+      gapEl.textContent = gapText;
+      gapEl.hidden = !gapText;
       brandEl.textContent = slide.brand;
       brandEl.classList.remove("is-flashing");
       void brandEl.offsetWidth;

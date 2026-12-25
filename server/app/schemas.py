@@ -52,7 +52,7 @@ class FeaturedItem(BaseModel):
     match: str
     meta: str
     quote: str
-    gap: str
+    gap: str = ""
     num: Optional[str] = None
 
 

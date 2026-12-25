@@ -565,3 +565,265 @@ def test_edit_failure_rolls_back_split_artifacts(client, monkeypatch):
     assert res.status_code == 500
     assert idx_path.read_bytes() == snap_idx
     assert art_path.read_bytes() == snap_art
+
+
+def test_featured_gap_optional(client):
+    from app.services import publisher
+    reports = json.loads((DATA_DIR / "reports.json").read_text(encoding="utf-8"))["reports"]
+    r0 = reports[0]
+    r1 = reports[1]
+    items = [
+        {
+            "brand": "测试品牌A",
+            "tab": "测试A",
+            "match": r0["filename"],
+            "meta": f"{r0['category']} · {r0['date']}",
+            "quote": "允许 gap 为空字符串。",
+            "gap": "",
+        },
+        {
+            "brand": "测试品牌B",
+            "tab": "测试B",
+            "match": r1["filename"],
+            "meta": f"{r1['category']} · {r1['date']}",
+            "quote": "允许省略 gap 字段。",
+        },
+    ]
+    res = client.put("/api/admin/featured", json={"mode": "replace", "items": items}, headers=ADMIN)
+    assert res.status_code == 200, res.text
+    saved = json.loads((DATA_DIR / "featured_deep_dives.json").read_text(encoding="utf-8"))
+    assert len(saved["items"]) == 2
+    assert saved["items"][0]["gap"] == ""
+    assert saved["items"][1]["gap"] == ""
+    assert (DATA_DIR / "featured_deep_dives.js").is_file()
+    verify = publisher.run_publish([
+        "build-and-verify",
+        "--website-dir", str(WEBSITE_DIR),
+        "--reports-dir", str(REPORTS_DIR),
+        "--scope", "featured",
+        "--skip-build",
+        "--skip-image-check",
+    ])
+    assert verify.get("ok"), verify
+
+
+def test_article_delete_blocked_by_daily_metrics(client):
+    metrics = json.loads((DATA_DIR / "daily_metrics.json").read_text(encoding="utf-8"))
+    reports = json.loads((DATA_DIR / "reports.json").read_text(encoding="utf-8"))["reports"]
+    match_kw = metrics["items"][0]["reportMatch"]
+    target = next(r for r in reports if match_kw in r["filename"] or match_kw in r["title"] or r["id"] == match_kw)
+    impact_res = client.get(f"/api/admin/reports/{target['id']}/delete-impact", headers=ADMIN)
+    assert impact_res.status_code == 200, impact_res.text
+    impact = impact_res.json()["data"]
+    assert impact["canDelete"] is False
+    assert any(b["code"] == "referenced_by_daily_metrics" for b in impact["blockers"])
+    del_res = client.delete(f"/api/admin/reports/{target['id']}", headers=ADMIN)
+    assert del_res.status_code == 409
+    assert (REPORTS_DIR / target["relPath"]).is_file()
+
+
+def test_article_delete_featured_guard_and_cascade(client):
+    from app.services import publisher
+    reports = json.loads((DATA_DIR / "reports.json").read_text(encoding="utf-8"))["reports"]
+    metrics = json.loads((DATA_DIR / "daily_metrics.json").read_text(encoding="utf-8"))
+    metric_kws = {m["reportMatch"] for m in metrics["items"]}
+    candidates = [
+        r for r in reports
+        if not any(kw in r["filename"] or kw in r["title"] or kw == r["id"] for kw in metric_kws)
+    ]
+    # Publish two clean disposable reports so we don't delete real fixture reports needed later
+    f1 = "2026-12-16_删除联动测试A_report.md"
+    f2 = "2026-12-16_删除联动测试B_report.md"
+    for fname, title in ((f1, "删除联动测试A"), (f2, "删除联动测试B")):
+        pr = client.post(
+            "/api/admin/reports",
+            json={
+                "title": title,
+                "date": "2026-12-16",
+                "filename": fname,
+                "content": f"# {title}\n\n用于测试重点深析联动删除。",
+                "category": "整车与OTA",
+                "track": "oem",
+                "summary": f"{title} 摘要。",
+            },
+            headers=ADMIN,
+        )
+        assert pr.status_code == 200, pr.text
+    all_reports = client.get("/api/admin/reports", headers=ADMIN).json()["data"]
+    r1 = next(r for r in all_reports if r["filename"] == f1)
+    r2 = next(r for r in all_reports if r["filename"] == f2)
+    assert client.put(
+        "/api/admin/featured",
+        json={
+            "mode": "replace",
+            "items": [
+                {"brand": "A", "tab": "A", "match": f1, "meta": "m", "quote": "q", "gap": ""},
+                {"brand": "B", "tab": "B", "match": f2, "meta": "m", "quote": "q", "gap": ""},
+            ],
+        },
+        headers=ADMIN,
+    ).status_code == 200
+
+    # Without cleanup_featured -> 409
+    blocked = client.delete(f"/api/admin/reports/{r1['id']}", headers=ADMIN)
+    assert blocked.status_code == 409
+    assert blocked.json()["error"] == "referenced_by_featured"
+
+    # With cleanup_featured=true -> 200, featured renumbered
+    ok_res = client.delete(f"/api/admin/reports/{r1['id']}?cleanup_featured=true", headers=ADMIN)
+    assert ok_res.status_code == 200, ok_res.text
+    assert ok_res.json()["data"]["cleanedFeatured"] == 1
+    featured = json.loads((DATA_DIR / "featured_deep_dives.json").read_text(encoding="utf-8"))
+    assert len(featured["items"]) == 1
+    assert featured["items"][0]["num"] == "01"
+    assert featured["items"][0]["match"] == f2
+    assert (DATA_DIR / "featured_deep_dives.js").is_file()
+    assert publisher.run_build()["ok"]
+    verify = publisher.run_publish([
+        "build-and-verify",
+        "--website-dir", str(WEBSITE_DIR),
+        "--reports-dir", str(REPORTS_DIR),
+        "--scope", "featured",
+        "--skip-build",
+        "--skip-image-check",
+    ])
+    assert verify.get("ok"), verify
+    # Cleanup r2 by restoring featured to a non-disposable candidate first
+    keep = candidates[0]
+    assert client.put(
+        "/api/admin/featured",
+        json={
+            "mode": "replace",
+            "items": [{"brand": "Keep", "tab": "Keep", "match": keep["filename"], "meta": "m", "quote": "q", "gap": ""}],
+        },
+        headers=ADMIN,
+    ).status_code == 200
+    assert client.delete(f"/api/admin/reports/{r2['id']}", headers=ADMIN).status_code == 200
+
+
+def test_article_delete_round_trip_and_index_cleanup(client):
+    from app.services import publisher
+    fname = "2026-12-16_彻底删除测试_report.md"
+    unique_phrase = "待删除文章专属检索短语775511"
+    pr = client.post(
+        "/api/admin/reports",
+        json={
+            "title": "彻底删除测试",
+            "date": "2026-12-16",
+            "filename": fname,
+            "content": f"# 彻底删除测试\n\n{unique_phrase}。",
+            "category": "整车与OTA",
+            "track": "oem",
+            "summary": "彻底删除测试摘要。",
+        },
+        headers=ADMIN,
+    )
+    assert pr.status_code == 200, pr.text
+    all_reports = client.get("/api/admin/reports", headers=ADMIN).json()["data"]
+    target = next(r for r in all_reports if r["filename"] == fname)
+    before_total = len(all_reports)
+    src = REPORTS_DIR / target["relPath"]
+    draft = src.parent / "未发布私稿.md"
+    draft.write_text("# 保留同目录私稿", encoding="utf-8")
+
+    # Record view & vote
+    assert client.post(f"/api/reports/{target['id']}/view", headers=ORIGIN).status_code == 200
+    assert client.post(f"/api/reports/{target['id']}/feedback", json={"vote": "up"}, headers=ORIGIN).status_code == 200
+
+    impact = client.get(f"/api/admin/reports/{target['id']}/delete-impact", headers=ADMIN).json()["data"]
+    assert impact["canDelete"] is True
+    assert impact["dbStats"]["views"] == 1
+    assert impact["dbStats"]["up"] == 1
+
+    # Delete article
+    idx_before = json.loads((DATA_DIR / "reports_index.json").read_text(encoding="utf-8"))
+    idx_entry = next(r for r in idx_before["reports"] if r["id"] == target["id"])
+    art_file = DATA_DIR.parent / idx_entry["contentFile"]
+    assert art_file.is_file()
+
+    del_res = client.delete(
+        f"/api/admin/reports/{target['id']}",
+        params={"revision": impact["revision"]},
+        headers=ADMIN,
+    )
+    assert del_res.status_code == 200, del_res.text
+    assert del_res.json()["data"]["totalReports"] == before_total - 1
+
+    assert not src.exists()
+    assert not art_file.exists()
+    assert draft.is_file()  # draft in same folder must remain untouched
+
+    after_json = json.loads((DATA_DIR / "reports.json").read_text(encoding="utf-8"))
+    assert after_json["totalReports"] == before_total - 1
+    assert all(r["id"] != target["id"] for r in after_json["reports"])
+    assert (DATA_DIR / "reports.js").read_text(encoding="utf-8") == (
+        "window.__DC_REPORTS__ = " + (DATA_DIR / "reports.json").read_text(encoding="utf-8") + ";\n"
+    )
+    after_idx = json.loads((DATA_DIR / "reports_index.json").read_text(encoding="utf-8"))
+    assert after_idx["totalReports"] == before_total - 1
+    assert all(r["id"] != target["id"] for r in after_idx["reports"])
+
+    manifest = json.loads((DATA_DIR / "reports_manifest.json").read_text(encoding="utf-8"))
+    assert fname not in manifest.get("publishedDates", {})
+    assert fname not in manifest.get("overrides", {})
+
+    assert client.get(f"/api/admin/reports/{target['id']}", headers=ADMIN).status_code == 404
+    assert client.get("/api/reports/search", params={"q": unique_phrase}).json()["data"]["total"] == 0
+    stats_after = client.get("/api/admin/stats", headers=ADMIN).json()["data"]
+    assert all(r["id"] != target["id"] for r in stats_after["reports"])
+
+    # Ensure rebuild doesn't resurrect it
+    draft.unlink()
+    assert publisher.run_build()["ok"]
+    rebuilt = json.loads((DATA_DIR / "reports.json").read_text(encoding="utf-8"))
+    assert all(r["id"] != target["id"] for r in rebuilt["reports"])
+
+
+def test_article_delete_failure_rolls_back(client, monkeypatch):
+    from app.services import publisher
+    fname = "2026-12-16_删除回滚测试_report.md"
+    pr = client.post(
+        "/api/admin/reports",
+        json={
+            "title": "删除回滚测试",
+            "date": "2026-12-16",
+            "filename": fname,
+            "content": "# 删除回滚测试\n\n模拟写入异常触发回滚。",
+            "category": "整车与OTA",
+            "track": "oem",
+            "summary": "删除回滚摘要。",
+        },
+        headers=ADMIN,
+    )
+    assert pr.status_code == 200, pr.text
+    all_reports = client.get("/api/admin/reports", headers=ADMIN).json()["data"]
+    target = next(r for r in all_reports if r["filename"] == fname)
+    src = REPORTS_DIR / target["relPath"]
+    idx_data = json.loads((DATA_DIR / "reports_index.json").read_text(encoding="utf-8"))
+    idx_entry = next(r for r in idx_data["reports"] if r["id"] == target["id"])
+    art_path = DATA_DIR.parent / idx_entry["contentFile"]
+    tracked = [
+        src,
+        art_path,
+        DATA_DIR / "reports.json",
+        DATA_DIR / "reports.js",
+        DATA_DIR / "reports_index.json",
+        DATA_DIR / "reports_manifest.json",
+    ]
+    snaps = {p: p.read_bytes() for p in tracked}
+
+    original = publisher.atomic_write_text
+
+    def fail_on_index(path, text):
+        if path.name == "reports_index.json":
+            raise OSError("simulated delete index write failure")
+        original(path, text)
+
+    monkeypatch.setattr(publisher, "atomic_write_text", fail_on_index)
+    res = client.delete(f"/api/admin/reports/{target['id']}", headers=ADMIN)
+    assert res.status_code == 500
+    for p, b in snaps.items():
+        assert p.exists() and p.read_bytes() == b
+    # Clean up after rollback check
+    monkeypatch.setattr(publisher, "atomic_write_text", original)
+    assert client.delete(f"/api/admin/reports/{target['id']}", headers=ADMIN).status_code == 200
